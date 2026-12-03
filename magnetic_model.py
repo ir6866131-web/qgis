@@ -49,7 +49,7 @@ _COEFICIENTES = (
     (8, 4, -21.7, -9.7, -0.1, 0.4),
     (8, 5, 16.9, 12.7, 0.3, -0.5),
     (8, 6, 15.0, 0.7, 0.2, -0.6),
-    (8, 7, -16.8, -25.1, 0.0, 0.3),
+    (8, 7, -16.8, -5.2, 0.0, 0.3),
     (8, 8, 0.9, 3.9, 0.2, 0.2),
     (9, 0, 4.6, 0.0, 0.0, 0.0),
     (9, 1, 7.8, -24.8, -0.1, -0.3),
@@ -106,11 +106,22 @@ def declinacao_magnetica(latitude, longitude, ano_decimal):
     Leste é positivo e oeste negativo. O WMM-2025 só é válido entre 2025.0
     e 2030.0; altitude considerada: 0 km acima do elipsoide WGS 84.
     """
+    try:
+        latitude, longitude, ano_decimal = map(float, (latitude, longitude, ano_decimal))
+    except (TypeError, ValueError) as erro:
+        raise ValueError("Latitude, longitude e ano decimal devem ser números finitos.") from erro
+    if not all(math.isfinite(valor) for valor in (latitude, longitude, ano_decimal)):
+        raise ValueError("Latitude, longitude e ano decimal devem ser números finitos.")
+    if not -90.0 <= latitude <= 90.0 or not -180.0 <= longitude <= 180.0:
+        raise ValueError("Latitude deve estar entre -90 e 90° e longitude entre -180 e 180°.")
     if not 2025.0 <= ano_decimal <= 2030.0:
         raise ValueError("O modelo magnético WMM-2025 é válido de 2025 a 2030.")
     ordem, tamanho = 12, 13
-    criar_lista = lambda n: [0.0] * n
-    criar_matriz = lambda n, m: [[0.0] * m for _ in range(n)]
+    def criar_lista(n):
+        return [0.0] * n
+
+    def criar_matriz(n, m):
+        return [[0.0] * m for _ in range(n)]
     c, cd = criar_matriz(tamanho, tamanho), criar_matriz(tamanho, tamanho)
     p, k = criar_lista(tamanho * tamanho), criar_matriz(tamanho, tamanho)
     fn, fm = criar_lista(tamanho), criar_lista(tamanho)
@@ -150,7 +161,10 @@ def declinacao_magnetica(latitude, longitude, ano_decimal):
     q2 = ((q1 + a2) / (q1 + b2)) ** 2
     ct = sin_lat / math.sqrt(q2 * c2 + s2)
     st = math.sqrt(max(0.0, 1.0 - ct * ct))
-    r2 = alt * alt + 2 * q1 + (a2 * a2 - diff2 * diff2 * s2) / (q * q)
+    # c4 = a⁴ - b⁴; (a² - b²)² é outra grandeza e distorce o raio
+    # geocêntrico fora do equador, alterando declinação e intensidade.
+    diff4 = a2 * a2 - b2 * b2
+    r2 = alt * alt + 2 * q1 + (a2 * a2 - diff4 * s2) / (q * q)
     r = math.sqrt(r2)
     d = math.sqrt(a2 * c2 + b2 * s2)
     ca = (alt + d) / r
@@ -202,4 +216,3 @@ def declinacao_magnetica(latitude, longitude, ano_decimal):
     by = bp
     horizontal = math.hypot(bx, by)
     return math.degrees(math.atan2(by, bx)), horizontal
-

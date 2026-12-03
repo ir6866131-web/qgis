@@ -1,0 +1,16 @@
+test_atualizacao_preserva_retrato_escala_real_e_referencia_textual (tests.test_page_orientation.PageOrientationTests.test_atualizacao_preserva_retrato_escala_real_e_referencia_textual) ... ok
+test_continuacao_do_roteiro_e_identificacao_mantem_retrato_sem_compartilhar_paginas (tests.test_page_orientation.PageOrientationTests.test_continuacao_do_roteiro_e_identificacao_mantem_retrato_sem_compartilhar_paginas) ... ok
+test_escolha_explicita_prevalece_sobre_forma_do_imovel (tests.test_page_orientation.PageOrientationTests.test_escolha_explicita_prevalece_sobre_forma_do_imovel) ... ok
+test_folha_automatica_considera_orientacao_e_margem_da_escala_impressa (tests.test_page_orientation.PageOrientationTests.test_folha_automatica_considera_orientacao_e_margem_da_escala_impressa) ... ok
+test_layout_legado_sem_propriedade_permanece_paisagem_ao_atualizar (tests.test_page_orientation.PageOrientationTests.test_layout_legado_sem_propriedade_permanece_paisagem_ao_atualizar) ... ok
+test_padrao_automatico_cadastral_resolve_imovel_alto_e_largo (tests.test_page_orientation.PageOrientationTests.test_padrao_automatico_cadastral_resolve_imovel_alto_e_largo) ... ok
+test_padrao_automatico_tematico_resolve_imovel_alto_e_largo (tests.test_page_orientation.PageOrientationTests.test_padrao_automatico_tematico_resolve_imovel_alto_e_largo) ... ok
+test_reabrir_retrato_preserva_orientacao_escala_e_callbacks_do_diagrama (tests.test_page_orientation.PageOrientationTests.test_reabrir_retrato_preserva_orientacao_escala_e_callbacks_do_diagrama) ... ok
+test_retrato_a2_a1_a0_mantem_dimensoes_iso_e_itens_dentro_das_paginas (tests.test_page_orientation.PageOrientationTests.test_retrato_a2_a1_a0_mantem_dimensoes_iso_e_itens_dentro_das_paginas) ... ok
+test_retrato_cadastral_a4_a3_tem_dimensoes_iso_e_itens_dentro_da_folha (tests.test_page_orientation.PageOrientationTests.test_retrato_cadastral_a4_a3_tem_dimensoes_iso_e_itens_dentro_da_folha) ... ok
+test_retrato_tematico_a4_a3_tem_dimensoes_iso_e_itens_dentro_da_folha (tests.test_page_orientation.PageOrientationTests.test_retrato_tematico_a4_a3_tem_dimensoes_iso_e_itens_dentro_da_folha) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 40.518s
+
+OK

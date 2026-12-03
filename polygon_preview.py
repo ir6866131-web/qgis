@@ -22,7 +22,7 @@ class PolygonPreviewCanvas(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.fillRect(self.rect(), QColor("#f7f8fa"))
         if not self.points:
             return
@@ -57,7 +57,7 @@ class PolygonPreviewCanvas(QWidget):
             painter.setPen(QColor("#111111"))
             painter.drawText(
                 QRectF(ponto.x() - 24, ponto.y() - 26, 48, 18),
-                Qt.AlignCenter, str(indice),
+                Qt.AlignmentFlag.AlignCenter, str(indice),
             )
 
 
@@ -82,14 +82,14 @@ class PolygonOrderPreviewDialog(QDialog):
         coluna_lista = QVBoxLayout()
         coluna_lista.addWidget(QLabel("Sequência dos pontos:"))
         self.lista = QListWidget()
-        self.lista.setDragDropMode(QAbstractItemView.InternalMove)
-        self.lista.setDefaultDropAction(Qt.MoveAction)
+        self.lista.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.lista.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.lista.setDropIndicatorShown(True)
         for indice, ponto in enumerate(self._points):
             item = QListWidgetItem(
                 f"Vértice {indice + 1}  |  X {ponto.x():.6f}  Y {ponto.y():.6f}"
             )
-            item.setData(Qt.UserRole, indice)
+            item.setData(Qt.ItemDataRole.UserRole, indice)
             self.lista.addItem(item)
         self.lista.setCurrentRow(0)
         self.lista.model().rowsMoved.connect(self._atualizar_previa)
@@ -110,15 +110,15 @@ class PolygonOrderPreviewDialog(QDialog):
         layout.addLayout(corpo, 1)
 
         botoes = QDialogButtonBox()
-        usar_btn = botoes.addButton("Usar esta ordem", QDialogButtonBox.AcceptRole)
-        botoes.addButton(QDialogButtonBox.Cancel)
+        usar_btn = botoes.addButton("Usar esta ordem", QDialogButtonBox.ButtonRole.AcceptRole)
+        botoes.addButton(QDialogButtonBox.StandardButton.Cancel)
         usar_btn.clicked.connect(self._confirmar)
         botoes.rejected.connect(self.reject)
         layout.addWidget(botoes)
 
     def pontos_ordenados(self):
         return [
-            self._points[self.lista.item(indice).data(Qt.UserRole)]
+            self._points[self.lista.item(indice).data(Qt.ItemDataRole.UserRole)]
             for indice in range(self.lista.count())
         ]
 
@@ -151,4 +151,3 @@ class PolygonOrderPreviewDialog(QDialog):
             )
             return
         self.accept()
-

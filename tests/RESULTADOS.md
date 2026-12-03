@@ -1,0 +1,96 @@
+# Validação atual — VÉRTIA 1.12.1
+
+Em 02/12/2026, a suíte completa passou com **220 testes em 217,800 segundos**, sem falhas, erros ou testes ignorados. Ambiente: Windows, QGIS 3.44.12 e Python 3.12.13.
+
+```powershell
+python run_tests.py > docs/validacao/testes_1_12_1.log 2>&1
+```
+
+Os oito testes novos em `test_coordinate_grid.py` conferem cruzes visíveis e rótulos E/N em A4/A3, retrato e paisagem, plantas cadastrais e temáticas, valores positivos e negativos, SRC projetado personalizado, intervalos submétricos e imóveis em faixa. A exportação SVG com texto nativo comprova os números e sufixos efetivamente renderizados. A reabertura e a rotação preservam a configuração; a migração da grade legada preserva escala, extensão e posição e respeita edições posteriores.
+
+Os PDFs fictícios em `output/vertia_1_12_1/` foram conferidos em PNG e por renderização Poppler. O pacote foi extraído em pasta isolada, conferido contra os 36 arquivos da fonte e testado no QGIS: `classFactory`, `initGui`, grade em cruz, migração durante exportação PDF e `unload`. O registro está em `docs/validacao/pacote_1_12_1.log`.
+
+## Histórico dos formatos 1.12.0
+
+Em 02/12/2026, a bateria completa então disponível passou com **209 testes em 210,633 segundos**. Após acrescentar três verificações de orientação (ISO grandes, reabertura e escolha automática do tamanho), a família final de orientação foi executada integralmente: **11 testes em 40,518 segundos**, todos aprovados. São **212 métodos distintos validados**, sem falhas, erros ou testes ignorados. Oito testes de orientação aparecem nas duas execuções e foram contados uma única vez nesse total.
+
+Ambiente: Windows, QGIS 3.44.12 e Python 3.12.13. Comandos executados:
+
+```powershell
+python run_tests.py > docs/validacao/testes_1_12_0.log 2>&1
+python run_tests.py --pattern test_page_orientation.py > docs/validacao/orientacao_1_12_0.log 2>&1
+```
+
+Os novos conjuntos têm 11 testes de orientação e 8 de persistência. Cobrem A4 a A0 em retrato, escolha automática em imóveis altos/largos, tamanho automático com margem do mapa, continuação do roteiro e cadastro complementar, escala após atualização, projetos antigos, reabertura e callbacks dos nortes, preferências por imóvel e entrega real com PDF e GeoPackage.
+
+A conferência visual utilizou PDFs fictícios em `output/vertia_1_12/`, com cadastro longo/extenso, roteiro de 120 vértices, formato automático e mapa temático. Páginas representativas foram renderizadas com Poppler e inspecionadas. Veja o [guia da versão](../docs/FORMATOS_DA_PLANTA_1_12.md).
+
+## Histórico da composição 1.11.0
+
+Em 02/12/2026, a suíte completa passou com **193 testes**, em **155,722 segundos**, sem falhas, erros ou testes ignorados. Ambiente: Windows, QGIS 3.44.12, Python 3.12.13.
+
+Foram acrescentados quatro testes de integridade da nova composição da planta. O comando permanece `python run_tests.py`; o log preservado desta execução está em `docs/validacao/testes_1_11_0.log`.
+
+A conferência das amostras A3/A4, dos cadastros extensos e das páginas de continuação está no [registro da versão 1.11.0](../docs/PLANTA_IDENTIDADE_1_11.md).
+
+## Histórico da bateria ampliada 1.10.1
+
+Execução de 02/12/2026, em Windows, QGIS 3.44.12 e Python 3.12.13 da instalação QGIS.
+
+## Resultado conjunto
+
+- Testes anteriores: 130.
+- Testes adicionados: 59, em 7 arquivos novos.
+- Total: **189 testes aprovados**, distribuídos em 20 famílias.
+- Falhas, erros e testes ignorados: **0**.
+- Tempo registrado pelo unittest: **134.573 segundos**.
+
+```text
+Ran 189 tests in 134.573s
+
+OK
+```
+
+Comando executado na raiz do projeto, em PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force tmp | Out-Null
+python run_tests.py > tmp/bateria_testes_20261202.log 2>&1
+```
+
+O processo terminou com código 0. O log completo desta execução está em
+[`docs/validacao/bateria_1_10_1.log`](../docs/validacao/bateria_1_10_1.log).
+O log foi preservado durante a limpeza dos temporários e não está incluído no pacote instalável.
+
+## Novos conjuntos
+
+| Arquivo | Métodos de teste |
+|---|---:|
+| `test_fieldbook_properties.py` | 21 |
+| `test_geometry_properties.py` | 7 |
+| `test_subdivision_properties.py` | 7 |
+| `test_service_resilience.py` | 7 |
+| `test_export_resilience.py` | 8 |
+| `test_release_resilience.py` | 6 |
+| `test_plugin_lifecycle.py` | 3 |
+| **Total novo** | **59** |
+
+As variações em subTest não foram somadas como testes adicionais. Os novos
+casos incluem figuras analíticas, transformações geométricas, cadernetas,
+conservação de áreas, ausência de sobreposição, cancelamentos, tentativas após
+falha, caracteres especiais e preservação dos arquivos de entrega.
+
+## Verificações complementares
+
+- `python build_plugin.py --check`: 34 arquivos do pacote validados.
+- Os 15 módulos Python de runtime continuam idênticos aos do ZIP 1.10.1.
+- As famílias independentes do QGIS também passaram em execução isolada com
+  `--no-qgis` (caderneta, resiliência de exportação e resiliência do build).
+- Não foram alterados cálculos, telas ou funcionalidades do plugin nesta rodada.
+
+Os avisos de APIs obsoletas do QGIS registrados no log não foram suprimidos.
+O resultado se refere ao ambiente e aos dados sintéticos descritos. Não mede
+cobertura de código, não verifica outras versões do QGIS e não substitui a
+conferência visual do DOCX no editor nem a validação de levantamentos reais.
+
+O catálogo completo e os comandos por família estão em [`README.md`](README.md).
