@@ -1,4 +1,16 @@
-# Validação atual — VÉRTIA 1.12.2
+# Validação atual — VÉRTIA 1.12.3
+
+Em 02/12/2026, a suíte completa passou com **220 testes em 239,624 segundos**, sem falhas, erros ou testes ignorados. Ambiente: Windows, QGIS 3.44.12 e Python 3.12.13.
+
+```powershell
+python run_tests.py > docs/validacao/testes_1_12_3.log 2>&1
+```
+
+O Bandit 1.9.4 analisou os 15 módulos de execução com as regras padrão: quatro ocorrências no ZIP anterior 1.12.2 e **zero** no código corrigido. A varredura recursiva dos arquivos extraídos do ZIP final 1.12.3 também encontrou **zero ocorrências e zero erros**, nos mesmos 15 módulos. Os relatórios estão em `docs/validacao/bandit_1_12_2_baseline.json`, `bandit_1_12_3.json` e `bandit_pacote_1_12_3.json`.
+
+A abertura da documentação foi conferida com o diálogo Qt real: abrir uma referência local com espaços e acentos, fechar sem abrir e tratar a recusa do aplicativo padrão. O registro está em `docs/validacao/documentacao_1_12_3.log`. Veja o [registro de segurança](../docs/SEGURANCA_1_12_3.md).
+
+## Histórico dos enums 1.12.2
 
 Em 02/12/2026, a suíte completa passou com **220 testes em 204,351 segundos**, sem falhas, erros ou testes ignorados. Ambiente: Windows, QGIS 3.44.12 e Python 3.12.13.
 

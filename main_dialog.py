@@ -11,7 +11,8 @@ from qgis.PyQt.QtWidgets import (
     QTableWidget, QTableWidgetItem, QHeaderView, QLabel, QScrollArea, QWidget, QGridLayout, QTabWidget,
     QProgressDialog, QApplication,
 )
-from qgis.PyQt.QtCore import Qt, QVariant
+from qgis.PyQt.QtCore import Qt, QVariant, QUrl
+from qgis.PyQt.QtGui import QDesktopServices
 from qgis.core import (
     QgsProject, QgsWkbTypes, QgsCoordinateReferenceSystem, QgsCoordinateTransform,
     QgsFeature, QgsGeometry, QgsMessageLog, QgsPointXY, QgsUnitTypes,
@@ -987,14 +988,8 @@ class AgrimensuraDialog(QDialog):
         caixa.exec()
         if caixa.clickedButton() == abrir:
             referencia = os.path.join(os.path.dirname(__file__), "docs", "REFERENCIAS_TECNICAS.md")
-            try:
-                os.startfile(referencia)  # Windows
-            except Exception:
-                try:
-                    import subprocess
-                    subprocess.Popen(["xdg-open", referencia])
-                except Exception as erro:
-                    QMessageBox.warning(self, "Referência", f"Não foi possível abrir {referencia}: {erro}")
+            if not QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.abspath(referencia))):
+                QMessageBox.warning(self, "Referência", f"Não foi possível abrir {referencia} no aplicativo padrão do sistema.")
 
     def _identificacao(self):
         return {

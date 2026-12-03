@@ -2,15 +2,15 @@
 
 Plugin para QGIS 3, desenvolvido neste projeto como PyQGIS Agrimensura, que calcula roteiro perimétrico, área, perímetro, azimutes e ângulos internos, gera memorial em Word (.docx) e cria plantas no Gerenciador de Layouts.
 
-**Versão 1.12.2:** corrige os **11 acessos a enums apontados pelo verificador Qt6 do repositório QGIS**. Mantém a grade em cruz com coordenadas E/N, folhas em retrato, paisagem e orientação automática, além dos serviços e entregas de parcelas. Veja o [registro da correção](docs/COMPATIBILIDADE_ENUMS_1_12_2.md) e o [guia de formatos, orientação e grade](docs/FORMATOS_DA_PLANTA_1_12.md).
+**Versão 1.12.3:** abre as referências técnicas pela API nativa do Qt e elimina os alertas de execução de processos na análise Bandit dos 15 módulos do plugin. Mantém as correções dos enums Qt6, a grade em cruz com coordenadas E/N e as folhas em retrato, paisagem e orientação automática. Veja o [registro de segurança](docs/SEGURANCA_1_12_3.md), a [correção dos enums](docs/COMPATIBILIDADE_ENUMS_1_12_2.md) e o [guia da planta](docs/FORMATOS_DA_PLANTA_1_12.md).
 
-**Instalador pronto:** [baixar o ZIP da versão 1.12.2](https://github.com/ir6866131-web/qgis/raw/refs/heads/main/releases/pyqgis_agrimensura-1.12.2.zip) · [conferir SHA256](https://github.com/ir6866131-web/qgis/blob/main/releases/pyqgis_agrimensura-1.12.2.zip.sha256).
+**Instalador pronto:** [baixar o ZIP da versão 1.12.3](https://github.com/ir6866131-web/qgis/raw/refs/heads/main/releases/pyqgis_agrimensura-1.12.3.zip) · [conferir SHA256](https://github.com/ir6866131-web/qgis/blob/main/releases/pyqgis_agrimensura-1.12.3.zip.sha256).
 
 Mantém os cálculos planimétricos, a caderneta, as plantas cadastrais e temáticas e o desmembramento por linhas ou áreas desejadas, com partes iguais e remanescente. A entrega conjunta das parcelas gera Word, CSV, JSON, PDF, GeoPackage e balanço de áreas. Também mantém a atualização das peças após mudanças de geometria/SRC, o isolamento das plantas por serviço, a escala escrita coerente com o mapa ao usar **Atualizar Planta**, as anotações sincronizadas em mapas girados e a entrega de parcelas com filtro ativo. O ambiente de referência é **QGIS 3.44.12 no Windows**; outras versões 3.x ainda precisam de uma matriz de testes. QGIS 4 não está incluído nesta versão.
 
 ## Instalação
 
-O pacote gerado em `dist/pyqgis_agrimensura-1.12.2.zip` pode ser instalado em **Complementos > Gerenciar e Instalar Complementos > Instalar a partir de ZIP**. Para construir o pacote a partir desta pasta, execute `python build_plugin.py`; o script verifica os arquivos e grava também um SHA256. A pasta e o identificador técnico `pyqgis_agrimensura` são preservados para permitir atualização do plugin existente.
+O pacote gerado em `dist/pyqgis_agrimensura-1.12.3.zip` pode ser instalado em **Complementos > Gerenciar e Instalar Complementos > Instalar a partir de ZIP**. Para construir o pacote a partir desta pasta, execute `python build_plugin.py`; o script verifica os arquivos e grava também um SHA256. A pasta e o identificador técnico `pyqgis_agrimensura` são preservados para permitir atualização do plugin existente.
 
 Instalação manual:
 
