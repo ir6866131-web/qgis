@@ -261,9 +261,9 @@ def salvar_projeto_servico(projeto, caminho):
             opcoes = QgsVectorFileWriter.SaveVectorOptions()
             opcoes.driverName, opcoes.layerName = "GPKG", nome_tabela
             if dados_path.exists():
-                opcoes.actionOnExistingFile = QgsVectorFileWriter.CreateOrOverwriteLayer
+                opcoes.actionOnExistingFile = QgsVectorFileWriter.ActionOnExistingFile.CreateOrOverwriteLayer
             resultado = QgsVectorFileWriter.writeAsVectorFormatV2(copia, str(dados_path), projeto.transformContext(), opcoes)
-            if resultado[0] != QgsVectorFileWriter.NoError:
+            if resultado[0] != QgsVectorFileWriter.WriterError.NoError:
                 raise RuntimeError(f"Falha ao salvar {camada.name()}: {resultado[1]}")
             uri = f"{dados_path}|layername={nome_tabela}"
             verificada = QgsVectorLayer(uri, camada.name(), "ogr")

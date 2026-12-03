@@ -1,0 +1,75 @@
+{
+  "escopo": "Auditoria AST local dos padrões de enum apontados no relatório; não é uma execução do verificador completo em Qt6.",
+  "antes_1_12_1": [
+    {
+      "arquivo": "layout_generator.py",
+      "linha": 2343,
+      "anterior": "QgsLegendStyle.Title",
+      "escopo": "Style"
+    },
+    {
+      "arquivo": "layout_generator.py",
+      "linha": 2343,
+      "anterior": "QgsLegendStyle.Group",
+      "escopo": "Style"
+    },
+    {
+      "arquivo": "layout_generator.py",
+      "linha": 2343,
+      "anterior": "QgsLegendStyle.Subgroup",
+      "escopo": "Style"
+    },
+    {
+      "arquivo": "layout_generator.py",
+      "linha": 2343,
+      "anterior": "QgsLegendStyle.SymbolLabel",
+      "escopo": "Style"
+    },
+    {
+      "arquivo": "layout_generator.py",
+      "linha": 1452,
+      "anterior": "QgsLayoutNorthArrowHandler.GridNorth",
+      "escopo": "NorthMode"
+    },
+    {
+      "arquivo": "layout_generator.py",
+      "linha": 2346,
+      "anterior": "QgsLegendStyle.Title",
+      "escopo": "Style"
+    },
+    {
+      "arquivo": "layout_generator.py",
+      "linha": 2345,
+      "anterior": "QgsLegendStyle.Title",
+      "escopo": "Style"
+    },
+    {
+      "arquivo": "service_store.py",
+      "linha": 264,
+      "anterior": "QgsVectorFileWriter.CreateOrOverwriteLayer",
+      "escopo": "ActionOnExistingFile"
+    },
+    {
+      "arquivo": "service_store.py",
+      "linha": 266,
+      "anterior": "QgsVectorFileWriter.NoError",
+      "escopo": "WriterError"
+    },
+    {
+      "arquivo": "subdivision_delivery.py",
+      "linha": 239,
+      "anterior": "QgsVectorFileWriter.CreateOrOverwriteLayer",
+      "escopo": "ActionOnExistingFile"
+    },
+    {
+      "arquivo": "subdivision_delivery.py",
+      "linha": 241,
+      "anterior": "QgsVectorFileWriter.NoError",
+      "escopo": "WriterError"
+    }
+  ],
+  "total_antes": 11,
+  "depois_1_12_2": [],
+  "total_depois": 0,
+  "resultado_testes": "220 aprovados em 204.351s no QGIS3.44.12/Qt5."
+}

@@ -3,7 +3,7 @@ name=VÉRTIA — Agrimensura
 qgisMinimumVersion=3.16
 qgisMaximumVersion=3.99
 description=Survey polygon calculations, contour generation, descriptive reports, and cadastral or thematic layouts.
-version=1.12.1
+version=1.12.2
 author=Equipe de Agrimensura
 email=ir6866131@gmail.com
 homepage=https://github.com/ir6866131-web/qgis#readme
@@ -15,3 +15,6 @@ license=GPL-2.0-or-later
 icon=icon.svg
 experimental=False
 deprecated=False
+changelog=1.12.2: Corrige os 11 acessos a enums apontados pelo verificador Qt6 do repositório QGIS, preservando o funcionamento validado no QGIS 3.44.
+    1.12.1: Grade em cruz com coordenadas E/N visíveis nas plantas cadastrais e temáticas.
+    1.12.0: Folhas em retrato, paisagem e orientação automática, com preferência por imóvel.

@@ -1,0 +1,5 @@
+VÉRTIA 1.12.2: 37 arquivos, ZIP igual à fonte e SHA256 fdca1e0c83344262bf1ad9bfad0f1ec2e355d3dfc3e9a09a169109328bf89620.
+Pacote isolado: carga/unload, nortes, legenda temática, 2 PDFs e gravação/anexação GeoPackage OK.
+<string>:27: DeprecationWarning: QgsLayoutItemLegend.styleFont() is deprecated
+C:\PROGRA~1\QGIS34~1.12\apps\Python312\Lib\site-packages\osgeo\ogr.py:621: FutureWarning: Neither ogr.UseExceptions() nor ogr.DontUseExceptions() has been explicitly called. In GDAL 4.0, exceptions will be enabled by default.
+  warnings.warn(

@@ -236,9 +236,9 @@ def _gravar_geopackage(camada, caminho, nome, projeto, anexar=False):
     opcoes = QgsVectorFileWriter.SaveVectorOptions()
     opcoes.driverName, opcoes.layerName = "GPKG", nome
     if anexar:
-        opcoes.actionOnExistingFile = QgsVectorFileWriter.CreateOrOverwriteLayer
+        opcoes.actionOnExistingFile = QgsVectorFileWriter.ActionOnExistingFile.CreateOrOverwriteLayer
     erro = QgsVectorFileWriter.writeAsVectorFormatV2(camada, str(caminho), projeto.transformContext(), opcoes)
-    if erro[0] != QgsVectorFileWriter.NoError:
+    if erro[0] != QgsVectorFileWriter.WriterError.NoError:
         raise RuntimeError(f"Não foi possível salvar o GeoPackage das parcelas: {erro[1]}")
     # GDAL fecha a conexão aqui; evita o pool OGR do QGIS manter o arquivo
     # temporário aberto e impedir a publicação da pasta no Windows.

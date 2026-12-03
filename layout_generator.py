@@ -1449,7 +1449,7 @@ def _adicionar_diagrama_orientacao(
         marcador.setReferencePoint(QgsLayoutItem.ReferencePoint.Middle)
         marcador.attemptMove(QgsLayoutPoint(origem_x, origem_y))
         marcador.setLinkedMap(mapa)
-        marcador.setNorthMode(QgsLayoutNorthArrowHandler.GridNorth)
+        marcador.setNorthMode(QgsLayoutNorthArrowHandler.NorthMode.GridNorth)
         marcador.setCustomProperty("agrimensura/norte/origem_x", origem_x)
         marcador.setCustomProperty("agrimensura/norte/origem_y", origem_y)
         rotulo = _adicionar_rotulo(layout, codigo, origem_x, origem_y, 8, 5, 7, True,
@@ -2340,10 +2340,10 @@ def _compor_tematico_retrato(layout, dados, identificacao, tema, titulo, fontes,
     legenda.setSymbolWidth(7)
     legenda.setSymbolHeight(4)
     legenda.setWrapString("\n")
-    for componente in (QgsLegendStyle.Title, QgsLegendStyle.Group, QgsLegendStyle.Subgroup, QgsLegendStyle.SymbolLabel):
+    for componente in (QgsLegendStyle.Style.Title, QgsLegendStyle.Style.Group, QgsLegendStyle.Style.Subgroup, QgsLegendStyle.Style.SymbolLabel):
         fonte_legenda = QFont("Arial")
-        fonte_legenda.setPointSizeF(max(7.0, (10 if componente == QgsLegendStyle.Title else 8) * fator))
-        fonte_legenda.setBold(componente == QgsLegendStyle.Title)
+        fonte_legenda.setPointSizeF(max(7.0, (10 if componente == QgsLegendStyle.Style.Title else 8) * fator))
+        fonte_legenda.setBold(componente == QgsLegendStyle.Style.Title)
         legenda.setStyleFont(componente, fonte_legenda)
     legenda.setFontColor(COR_TEXTO)
     layout.addLayoutItem(legenda)

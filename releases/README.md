@@ -1,6 +1,8 @@
 # Instalador VÉRTIA
 
-[Baixar VÉRTIA 1.12.1](https://github.com/ir6866131-web/qgis/raw/refs/heads/main/releases/pyqgis_agrimensura-1.12.1.zip)
+[Baixar VÉRTIA 1.12.2](https://github.com/ir6866131-web/qgis/raw/refs/heads/main/releases/pyqgis_agrimensura-1.12.2.zip)
+
+A versão 1.12.2 corrige os 11 acessos a enums indicados na verificação Qt6 da versão 1.12.1. No repositório de plugins do QGIS, envie este ZIP como **nova versão**, para executar novamente as verificações sobre o código corrigido.
 
 No QGIS, abra **Complementos > Gerenciar e Instalar Complementos > Instalar a partir de ZIP**, escolha o arquivo baixado e instale. O pacote mantém o identificador `pyqgis_agrimensura` para atualizar a instalação existente.
 

@@ -1,4 +1,14 @@
-# Validação atual — VÉRTIA 1.12.1
+# Validação atual — VÉRTIA 1.12.2
+
+Em 02/12/2026, a suíte completa passou com **220 testes em 204,351 segundos**, sem falhas, erros ou testes ignorados. Ambiente: Windows, QGIS 3.44.12 e Python 3.12.13.
+
+```powershell
+python run_tests.py > docs/validacao/testes_1_12_2.log 2>&1
+```
+
+As referências dos 11 avisos de enum do relatório Qt6 da versão 1.12.1 foram substituídas pelos tipos explícitos em `service_store.py`, `subdivision_delivery.py` e `layout_generator.py`. Os testes existentes exercitam a gravação dos serviços, a entrega de parcelas, a legenda temática e o diagrama dos nortes. Uma auditoria AST dos padrões reportados confirma 11 ocorrências no ZIP anterior e zero no código corrigido. O verificador oficial completo será executado pelo site sobre a nova versão enviada. Veja o [registro da correção](../docs/COMPATIBILIDADE_ENUMS_1_12_2.md).
+
+## Histórico da grade 1.12.1
 
 Em 02/12/2026, a suíte completa passou com **220 testes em 217,800 segundos**, sem falhas, erros ou testes ignorados. Ambiente: Windows, QGIS 3.44.12 e Python 3.12.13.
 
