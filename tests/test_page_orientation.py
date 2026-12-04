@@ -2,6 +2,8 @@
 from pathlib import Path
 import tempfile
 import unittest
+from xml.etree import ElementTree
+from zipfile import ZipFile
 
 from tests import test_layout_outputs as fixtures
 from tests.test_geometry_logic import QGIS_APP, modulo_dialogo
@@ -139,7 +141,7 @@ class PageOrientationTests(unittest.TestCase):
 
     def test_folha_automatica_considera_orientacao_e_margem_da_escala_impressa(self):
         dados = self.dados_retangulo(100, 20000)
-        for orientacao, esperado in (("Retrato", "A3"), ("Paisagem", "A2")):
+        for orientacao, esperado in (("Retrato", "A2"), ("Paisagem", "A2")):
             with self.subTest(orientacao=orientacao):
                 layout = layouts.gerar_layout(dados, {}, nome="Folha automática " + orientacao,
                     formato_folha="Automática", orientacao_folha=orientacao)
@@ -223,10 +225,20 @@ class PageOrientationTests(unittest.TestCase):
         dados = self.dados_retangulo(100, 1000)
         layout = layouts.gerar_layout(dados, {"imovel": "Retrato persistente"},
             nome="Retrato reaberto", formato_folha="A4", orientacao_folha="Retrato")
-        escala_original = layout.itemById("agrimensura_mapa_principal").scale()
+        mapa_original = layout.itemById("agrimensura_mapa_principal")
+        escala_original = mapa_original.scale()
+        largura_original = mapa_original.sizeWithUnits().width()
+        extensao_original = mapa_original.extent().toString(12)
+        referencia_original = layout.itemById("agrimensura_referencia_cartografica").text()
         with tempfile.TemporaryDirectory() as pasta:
             caminho = Path(pasta) / "retrato.qgz"
             self.assertTrue(self.project.write(str(caminho)))
+            with ZipFile(caminho) as pacote:
+                projeto_xml = next(nome for nome in pacote.namelist() if nome.endswith(".qgs"))
+                raiz = ElementTree.fromstring(pacote.read(projeto_xml))
+                mapas_xml = [item for item in raiz.iter() if item.attrib.get("id") == "agrimensura_mapa_principal"]
+                self.assertEqual(len(mapas_xml), 1)
+                largura_serializada = float(mapas_xml[0].attrib["size"].split(",")[0])
             reaberto = QgsProject()
             try:
                 self.assertTrue(reaberto.read(str(caminho)))
@@ -235,11 +247,18 @@ class PageOrientationTests(unittest.TestCase):
                 self.assertIsNotNone(novo)
                 self.conferir_paginas(novo, "A4", "Retrato")
                 mapa = novo.itemById("agrimensura_mapa_principal")
-                # A serialização do QGIS arredonda a geometria física do item;
-                # aceitar 2 ppm no roundtrip ainda detecta mudança de escala.
+                # O QGIS grava a dimensão física em mm com arredondamento.
+                # O extent fica idêntico; a alteração de escala precisa ser
+                # explicada exclusivamente pela largura registrada no XML.
                 escala_reaberta = mapa.scale()
                 self.assertAlmostEqual(escala_reaberta, escala_original,
-                                       delta=max(0.01, escala_original * 2e-6))
+                                       delta=max(0.01, escala_original * 5e-6))
+                self.assertAlmostEqual(mapa.sizeWithUnits().width(), largura_serializada, places=8)
+                self.assertEqual(mapa.extent().toString(12), extensao_original)
+                self.assertAlmostEqual(escala_reaberta,
+                                       escala_original * largura_original / largura_serializada, places=6)
+                self.assertEqual(novo.itemById("agrimensura_referencia_cartografica").text(), referencia_original)
+                self.assertEqual(round(escala_reaberta), round(escala_original))
                 marcadores = {sigla: novo.itemById("agrimensura_norte_" + sigla)
                               for sigla in ("NQ", "NG", "NM")}
                 rotulos = {sigla: novo.itemById("agrimensura_norte_rotulo_" + sigla)

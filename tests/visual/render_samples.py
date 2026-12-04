@@ -1,6 +1,6 @@
 """Renderiza casos fictícios da planta VÉRTIA para conferência visual.
 
-Uso: python tests/visual/render_samples.py --output output/vertia_1_12/retrato --orientation Retrato
+Uso: python tests/visual/render_samples.py --output output/vertia_1_13/retrato --orientation Retrato
 Pode limitar os casos com --only a4_6v --only a4_longo_fechamento.
 O bootstrap usa o ambiente oficial da instalação QGIS detectada pelo runner.
 """
@@ -43,7 +43,7 @@ def preparar_ambiente():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "output" / "vertia_1_11")
+    parser.add_argument("--output", type=Path, default=ROOT / "output" / "vertia_1_13")
     parser.add_argument("--dpi", type=int, default=180)
     parser.add_argument("--only", action="append", default=[])
     parser.add_argument("--orientation", choices=("Automática", "Retrato", "Paisagem"), default="Paisagem")

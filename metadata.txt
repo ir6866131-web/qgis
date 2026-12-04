@@ -3,19 +3,20 @@ name=VÉRTIA — Agrimensura
 qgisMinimumVersion=3.16
 qgisMaximumVersion=3.99
 description=Survey polygon calculations, contour generation, descriptive reports, and cadastral or thematic layouts.
-version=1.12.3
+version=1.13.0
 author=Equipe de Agrimensura
 email=ir6866131@gmail.com
 homepage=https://github.com/ir6866131-web/qgis#readme
 repository=https://github.com/ir6866131-web/qgis
 tracker=https://github.com/ir6866131-web/qgis/issues
-about=Cálculos planimétricos, caderneta CSV com Bowditch, desmembramento por linhas ou áreas com prévia e balanço, peças por parcela, serviços por imóvel salvos no projeto QGIS, GeoPackage, relatório JSON, curvas de nível, memorial Word e plantas cadastrais ou temáticas. Folhas A4 a A0 em retrato, paisagem ou orientação automática; composição VÉRTIA verde/cobre. Medidas planas não equivalem aos cálculos rurais SIGEF. Ambiente de referência: QGIS 3.44.12.
+about=Cálculos planimétricos, caderneta CSV com Bowditch, desmembramento por linhas ou áreas com prévia e balanço, peças por parcela, serviços por imóvel salvos no projeto QGIS, GeoPackage, relatório JSON, curvas de nível, memorial Word e plantas cadastrais ou temáticas. Retrato com mapa em largura completa e carimbo compacto; folhas A4 a A0 em retrato, paisagem ou orientação automática. Medidas planas não equivalem aos cálculos rurais SIGEF. Ambiente de referência: QGIS 3.44.12.
 category=Vector
 license=GPL-2.0-or-later
 icon=icon.svg
 experimental=False
 deprecated=False
-changelog=1.12.3: Substitui a abertura de referências por comandos externos pela API nativa QDesktopServices do Qt.
+changelog=1.13.0: Redesenha o retrato cadastral e temático com mapa em largura completa, carimbo compacto e blocos medidos; orientação automática pela proporção do imóvel e tamanho automático conforme o espaço disponível.
+    1.12.3: Substitui a abertura de referências por comandos externos pela API nativa QDesktopServices do Qt.
     1.12.2: Corrige os 11 acessos a enums apontados pelo verificador Qt6 do repositório QGIS, preservando o funcionamento validado no QGIS 3.44.
     1.12.1: Grade em cruz com coordenadas E/N visíveis nas plantas cadastrais e temáticas.
     1.12.0: Folhas em retrato, paisagem e orientação automática, com preferência por imóvel.

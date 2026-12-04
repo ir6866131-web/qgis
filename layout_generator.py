@@ -1,6 +1,7 @@
 """Geração de planta técnica em QgsPrintLayout."""
 from datetime import date
 import base64
+import json
 import math
 import re
 import textwrap
@@ -897,7 +898,29 @@ def _configurar_grade_coordenadas(mapa, extensao_mapa, anotacoes=True):
         # identificam eixos projetados: o sinal da coordenada deve permanecer.
         grade.setAnnotationFormat(QgsLayoutItemMapGrid.AnnotationFormat.CustomFormat)
         precisao = max(0, -math.floor(math.log10(min(intervalo, intervalo_y))))
-        grade.setAnnotationExpression(EXPRESSAO_COORDENADA_GRADE.format(precisao=precisao))
+        expressao = EXPRESSAO_COORDENADA_GRADE.format(precisao=precisao)
+        if mapa.layout().customProperty("agrimensura/orientacao_folha", "") == "Retrato":
+            # O contexto fornece a extensão sem giro. Reconstruir a moldura
+            # visível e intersectar cada coordenada com sua borda mantém a
+            # reserva de 10 mm também ao girar, ampliar ou redimensionar o mapa.
+            # As variáveis e operações geométricas são nativas do QGIS 3.16.
+            expressao = (
+                "with_variable('vertia_moldura', rotate(@map_extent, -@map_rotation), "
+                "with_variable('vertia_borda', make_line("
+                "point_n(exterior_ring(@vertia_moldura), 4), "
+                "point_n(exterior_ring(@vertia_moldura), if(@grid_axis = 'x', 3, 1))), "
+                "with_variable('vertia_intersecao', intersection(@vertia_borda, "
+                "if(@grid_axis = 'x', make_line("
+                "make_point(@grid_number, y_min(@vertia_moldura) - @map_extent_width - @map_extent_height), "
+                "make_point(@grid_number, y_max(@vertia_moldura) + @map_extent_width + @map_extent_height)), "
+                "make_line("
+                "make_point(x_min(@vertia_moldura) - @map_extent_width - @map_extent_height, @grid_number), "
+                "make_point(x_max(@vertia_moldura) + @map_extent_width + @map_extent_height, @grid_number)))), "
+                "if(distance(start_point(@vertia_borda), @vertia_intersecao) * 1000 / @map_scale >= 10 "
+                "and distance(end_point(@vertia_borda), @vertia_intersecao) * 1000 / @map_scale >= 10, "
+                + expressao + ", ''))))"
+            )
+        grade.setAnnotationExpression(expressao)
         grade.setAnnotationPrecision(precisao)
         fonte_grade = QFont("Arial")
         fonte_grade.setPointSizeF(7.0)
@@ -998,11 +1021,31 @@ def _fator_layout(layout):
     return pagina.sizeWithUnits().width() / _dimensoes_base(layout)[0] if pagina else 1.0
 
 
-def _dimensoes_mapa(dados, formato_folha, orientacao, tematico=False):
+def _caixas_retrato(identificacao, fator):
+    """Mapa largo e rodapé dimensionado pela leitura real do cadastro."""
+    linhas, compactas, _, entrelinha = _medir_identificacao(identificacao, 171, fator)
+    altura_texto = min(sum(len(v) for _, v in linhas), len(compactas)) * entrelinha
+    altura_identificacao = min(42.0, max(30.0, altura_texto + 1.2))
+    y_carimbo = 355.0 - altura_identificacao
+    y_tecnico = y_carimbo - 60.0
+    return {
+        "mapa": [10.0, 34.0, 277.0, y_tecnico - 40.0],
+        "orientacao": [10.0, y_tecnico, 96.0, 54.0],
+        "situacao": [112.0, y_tecnico, 86.0, 54.0],
+        "medidas": [204.0, y_tecnico, 83.0, 54.0],
+        "identificacao": [10.0, y_carimbo, 177.0, altura_identificacao + 10.0],
+        "assinaturas": [193.0, y_carimbo, 94.0, 42.0],
+        "referencia": [10.0, 369.0, 177.0, 31.0],
+        "convencoes": [193.0, 369.0, 94.0, 31.0],
+    }
+
+
+def _dimensoes_mapa(dados, formato_folha, orientacao, tematico=False, identificacao=None):
     if tematico:
-        return (249.0, 215.0) if orientacao == "Retrato" else (254.0, 209.0)
+        return (277.0, 222.0) if orientacao == "Retrato" else (254.0, 209.0)
     if orientacao == "Retrato":
-        return 197.0, 245.0
+        fator, _ = _fator_folha(formato_folha)
+        return tuple(_caixas_retrato(identificacao or {}, fator)["mapa"][2:])
     if formato_folha == "A4":
         return 245.0, 203.0
     caixa = _caixas_encaixe(dados["geometria"])["mapa"]
@@ -1010,15 +1053,9 @@ def _dimensoes_mapa(dados, formato_folha, orientacao, tematico=False):
 
 
 def escolher_orientacao_automatica(dados, formato_folha="A3", tematico=False):
-    """Escolhe o quadro que imprime o imóvel maior, sem girar a geometria."""
+    """Acompanha a forma do imóvel, preservando paisagem nas formas neutras."""
     ext = dados["geometria"].boundingBox()
-    denominadores = {}
-    for orientacao in ("Paisagem", "Retrato"):
-        largura, altura = _dimensoes_mapa(dados, formato_folha, orientacao, tematico)
-        denominadores[orientacao] = max(ext.width() / largura, ext.height() / altura)
-    # Empates e ganhos inferiores a 2% preservam a composição tradicional.
-    return ("Retrato" if denominadores["Retrato"] < denominadores["Paisagem"] * 0.98
-            else "Paisagem")
+    return "Retrato" if ext.height() > ext.width() * 1.05 else "Paisagem"
 
 
 # Passos de escala "arredondados" usados na escolha automática da folha.
@@ -1040,7 +1077,7 @@ def _passo_escala_bonito(denominador):
     return _PASSOS_ESCALA[-1]
 
 
-def escolher_folha_automatica(dados, folha_minima="A3", folha_maxima="A0", orientacao_folha="Automática", tematico=False):
+def escolher_folha_automatica(dados, folha_minima="A3", folha_maxima="A0", orientacao_folha="Automática", tematico=False, identificacao=None):
     """Escolhe a menor folha ISO cujo quadro admite escala até 1:100.000.
 
     Regras:
@@ -1072,7 +1109,7 @@ def escolher_folha_automatica(dados, folha_minima="A3", folha_maxima="A0", orien
         orientacao = _normalizar_orientacao(orientacao_folha)
         if orientacao == "Automática":
             orientacao = escolher_orientacao_automatica(dados, formato, tematico=tematico)
-        largura, altura = _dimensoes_mapa(dados, formato, orientacao, tematico=tematico)
+        largura, altura = _dimensoes_mapa(dados, formato, orientacao, tematico=tematico, identificacao=identificacao)
         fator, _ = _fator_folha(formato)
         quadro = _extensao_centralizada(dados["geometria"], largura, altura,
                                       margem=1.55 if tematico else 1.18)
@@ -1419,9 +1456,13 @@ def _adicionar_diagrama_orientacao(
     """Diagrama vetorial com chamadas e nortes vinculados ao mapa QGIS."""
     titulo = ("ORIENTAÇÃO" if layout.customProperty("agrimensura/formato_folha", "") == "A4"
               else "DIAGRAMA DE ORIENTAÇÃO")
-    _adicionar_cabecalho(layout, titulo, ox, oy, largura, 6, 5.6)
+    _adicionar_cabecalho(layout, titulo, ox, oy, largura, 6, 5.6).setId("agrimensura_titulo_orientacao")
     layout.setCustomProperty("agrimensura/orientacao_mapa_id", mapa.id())
     origem_x, origem_y = ox + 24.0, oy + 26.0
+    # Recorta apenas o espaço transparente: o desenho mantém a escala 1:1.
+    # A caixa antiga de 48 mm saía da margem esquerda do novo retrato ao girar.
+    tamanho_svg = 40 if layout.customProperty("agrimensura/composicao_retrato", "") == "2" else 48
+    metade_svg = tamanho_svg / 2
     estilos = (
         ("NQ", QColor("#404B44"), 8.0, "M0,-8 L10,-8 L10,-5", 14.0, -5.0),
         ("NG", COR_DESTAQUE, 11.0, "M0,-11 L0,-14", 0.0, -17.0),
@@ -1432,7 +1473,8 @@ def _adicionar_diagrama_orientacao(
         origem = ('<circle cx="0" cy="0" r="0.55" fill="white" stroke="#404B44" stroke-width="0.22"/>'
                   if codigo == "NQ" else "")
         svg = (
-            '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="-24 -24 48 48">'
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{tamanho_svg}" height="{tamanho_svg}" '
+            f'viewBox="{-metade_svg} {-metade_svg} {tamanho_svg} {tamanho_svg}">'
             f'<path d="{chamada}" fill="none" stroke="{cor.name()}" stroke-width="0.14" stroke-linejoin="round"/>'
             f'<path d="M0,0 L0,{-comprimento + 1.6}" fill="none" stroke="{cor.name()}" '
             f'stroke-width="0.28" {tracejado}/>'
@@ -1440,8 +1482,8 @@ def _adicionar_diagrama_orientacao(
             f'{origem}</svg>'
         )
         fonte_svg = "base64:" + base64.b64encode(svg.encode("utf-8")).decode("ascii")
-        simbolo = QgsMarkerSymbol([QgsSvgMarkerSymbolLayer(fonte_svg, 48, 0)])
-        simbolo.setSize(48)
+        simbolo = QgsMarkerSymbol([QgsSvgMarkerSymbolLayer(fonte_svg, tamanho_svg, 0)])
+        simbolo.setSize(tamanho_svg)
         marcador = QgsLayoutItemMarker(layout)
         marcador.setId("agrimensura_norte_" + codigo)
         layout.addLayoutItem(marcador)
@@ -1452,6 +1494,7 @@ def _adicionar_diagrama_orientacao(
         marcador.setNorthMode(QgsLayoutNorthArrowHandler.NorthMode.GridNorth)
         marcador.setCustomProperty("agrimensura/norte/origem_x", origem_x)
         marcador.setCustomProperty("agrimensura/norte/origem_y", origem_y)
+        marcador.setCustomProperty("agrimensura/norte/tamanho_svg", tamanho_svg)
         rotulo = _adicionar_rotulo(layout, codigo, origem_x, origem_y, 8, 5, 7, True,
             alinhamento=Qt.AlignmentFlag.AlignHCenter, cor_texto=cor)
         rotulo.setId("agrimensura_norte_rotulo_" + codigo)
@@ -1631,7 +1674,7 @@ def _ajustar_diagrama_orientacao(layout, fator):
         rotulo = layout.itemById("agrimensura_norte_rotulo_" + codigo)
         if marcador is None:
             continue
-        marcador.symbol().setSize(48 * fator)
+        marcador.symbol().setSize(float(marcador.customProperty("agrimensura/norte/tamanho_svg", 48)) * fator)
         marcador.setSymbol(marcador.symbol().clone())
         marcador.attemptMove(QgsLayoutPoint(
             float(marcador.customProperty("agrimensura/norte/origem_x")) * fator,
@@ -1780,13 +1823,14 @@ def gerar_layout(dados, identificacao, nome="Planta_Agrimensura", formato_folha=
     """Cria uma planta ISO com composição própria para retrato ou paisagem."""
     # Folha automática: escolhe a menor folha legível para a poligonal.
     if str(formato_folha or "").strip().upper() in ("AUTOMÁTICA", "AUTOMATICA", "AUTO"):
-        formato_folha = escolher_folha_automatica(dados, orientacao_folha=orientacao_folha)
+        formato_folha = escolher_folha_automatica(dados, orientacao_folha=orientacao_folha, identificacao=identificacao)
     projeto = QgsProject.instance()
     fator_folha, formato_folha = _fator_folha(formato_folha)
     orientacao = _normalizar_orientacao(orientacao_folha)
     if orientacao == "Automática":
         orientacao = escolher_orientacao_automatica(dados, formato_folha)
     retrato = orientacao == "Retrato"
+    caixas_retrato = _caixas_retrato(identificacao, fator_folha) if retrato else None
     gerente = projeto.layoutManager()
     for existente in gerente.printLayouts():
         if existente.name() == nome:
@@ -1805,6 +1849,12 @@ def gerar_layout(dados, identificacao, nome="Planta_Agrimensura", formato_folha=
     layout.setCustomProperty("agrimensura/estilo", "minimalista")
     layout.setCustomProperty("agrimensura/identidade", "vertia")
     layout.setCustomProperty("agrimensura/revisao_visual", "3")
+    if retrato:
+        layout.setCustomProperty("agrimensura/composicao_retrato", "2")
+        layout.setCustomProperty("agrimensura/retrato_regioes", json.dumps({
+            chave: [valor * fator_folha for valor in caixa]
+            for chave, caixa in caixas_retrato.items()
+        }))
     gerente.addLayout(layout)
     linhas_colunas, linhas_compactas, _, entrelinha_identificacao = _medir_identificacao(identificacao, 142, fator_folha)
     altura_identificacao = min(sum(len(v) for _, v in linhas_colunas), len(linhas_compactas)) * entrelinha_identificacao
@@ -1834,7 +1884,7 @@ def gerar_layout(dados, identificacao, nome="Planta_Agrimensura", formato_folha=
     mapa_y = 32.0
     altura_mapa = max(40.0, caixa["mapa"]["altura"] - (mapa_y - 19.0))
     if retrato:
-        largura_mapa, altura_mapa, mapa_y = 197.0, 245.0, 34.0
+        _, mapa_y, largura_mapa, altura_mapa = caixas_retrato["mapa"]
     tira_h = caixa["largura_total"]
     tira_v = caixa["tira_vertical"]
     y0_painel = mapa_y + altura_mapa + 5.0
@@ -1889,19 +1939,21 @@ def gerar_layout(dados, identificacao, nome="Planta_Agrimensura", formato_folha=
             y_ref, y_conv, y_roteiro = 182.0, 212.0, 240.0
     if retrato:
         tira_h = tira_v = False
-        x_diag, y_diag, w_diag = 214.0, 34.0, 73.0
-        x_sit, y_sit, y_sit_hdr = 214.0, 116.0, 108.0
-        x_ar, y_ar, w_ar = 214.0, 188.0, 73.0
-        x_ident, y_ident, w_ident = 10.0, 284.0, 171.0
-        x_ass, y_ass, w_ass = 188.0, 284.0, 99.0
-        x_ref, y_ref, w_ref = 10.0, 354.0, 171.0
-        x_conv, y_conv, w_conv = 188.0, 354.0, 99.0
+        x_diag, y_diag, w_diag, _ = caixas_retrato["orientacao"]
+        x_sit, y_sit_hdr, _, _ = caixas_retrato["situacao"]
+        y_sit = y_sit_hdr + 8.0
+        x_ar, y_ar, w_ar, _ = caixas_retrato["medidas"]
+        x_ident, y_ident, w_ident, _ = caixas_retrato["identificacao"]
+        x_ass, y_ass, w_ass, _ = caixas_retrato["assinaturas"]
+        x_ref, y_ref, w_ref, _ = caixas_retrato["referencia"]
+        x_conv, y_conv, w_conv, _ = caixas_retrato["convencoes"]
     dy_conv = (y_conv + 7.0) - 227.0
     # Um único fundo reúne o carimbo; as posições acompanham os três encaixes.
-    _adicionar_regra(layout, x_ident - 2, y_ident - 2,
-        (281 if retrato else w_ident + 4), COR_CARIMBO, (116 if retrato else y_conv + 20 - y_ident))
+    carimbo = _adicionar_regra(layout, x_ident - 2, y_ident - 2,
+        (281 if retrato else w_ident + 4), COR_CARIMBO, (402 - y_ident if retrato else y_conv + 20 - y_ident))
+    carimbo.setId("agrimensura_carimbo")
     _adicionar_regra(layout, x_ident - 2, y_ident - 2, 0.7, COR_MARCO,
-        (116 if retrato else y_conv + 20 - y_ident))
+        (402 - y_ident if retrato else y_conv + 20 - y_ident))
     mapa.setBackgroundEnabled(True)
     mapa.setBackgroundColor(COR_PAINEL)
     mapa.setFrameEnabled(False)
@@ -1928,10 +1980,11 @@ def gerar_layout(dados, identificacao, nome="Planta_Agrimensura", formato_folha=
 
     # Mapa de situação: usa as camadas atualmente visíveis, além do limite do imóvel.
     situacao = QgsLayoutItemMap(layout)
+    situacao.setId("agrimensura_mapa_situacao")
     layout.addLayoutItem(situacao)
     situacao.attemptMove(QgsLayoutPoint(x_sit, y_sit, QgsUnitTypes.LayoutUnit.LayoutMillimeters))
-    altura_situacao = 64.0 if retrato else (46.0 if tira_v else (59.0 if tira_h else 51.0))
-    largura_situacao = 73.0 if retrato else 96.0
+    altura_situacao = 46.0 if retrato else (46.0 if tira_v else (59.0 if tira_h else 51.0))
+    largura_situacao = 86.0 if retrato else 96.0
     situacao.attemptResize(QgsLayoutSize(largura_situacao, altura_situacao, QgsUnitTypes.LayoutUnit.LayoutMillimeters))
     situacao.setCrs(dados["crs"])
     situacao.setFollowVisibilityPreset(False)
@@ -1966,7 +2019,7 @@ def gerar_layout(dados, identificacao, nome="Planta_Agrimensura", formato_folha=
 
     _adicionar_regra(layout, x_ident, y_ident, w_ident, COR_PRIMARIA, 8)
     _adicionar_rotulo(layout, "IDENTIFICAÇÃO DO IMÓVEL", x_ident + 3, y_ident,
-        w_ident - 36, 8, 8, True, cor_texto=QColor("#FFFFFF"))
+        w_ident - 36, 8, 8, True, cor_texto=QColor("#FFFFFF")).setId("agrimensura_titulo_identificacao")
     rotulo_folha = "FOLHA 1" if len(dados["segmentos"]) > 8 else "FOLHA ÚNICA"
     item_folha = _adicionar_rotulo(
         layout, rotulo_folha, x_ident + w_ident - 31, y_ident, 28, 8, 7,
@@ -1976,26 +2029,26 @@ def gerar_layout(dados, identificacao, nome="Planta_Agrimensura", formato_folha=
     item_folha.setHAlign(Qt.AlignmentFlag.AlignRight)
     _adicionar_identificacao(layout, identificacao,
         x_ident + 3, y_ident + 10, w_ident - 6,
-        58 if retrato else ((y_roteiro - y_ident - 14) if tira_h else (y_ar - y_ident - 11)), fator_folha)
+        (caixas_retrato["identificacao"][3] - 10) if retrato else ((y_roteiro - y_ident - 14) if tira_h else (y_ar - y_ident - 11)), fator_folha)
 
-    _adicionar_cabecalho(layout, "ÁREA E PERÍMETRO", x_ar, y_ar, w_ar, 7, 7)
-    _adicionar_rotulo(layout, "", x_ar, y_ar + 8, w_ar, 33, fundo=COR_SUPERFICIE)
+    _adicionar_cabecalho(layout, "ÁREA E PERÍMETRO", x_ar, y_ar, w_ar, 7, 7).setId("agrimensura_titulo_medidas")
+    _adicionar_rotulo(layout, "", x_ar, y_ar + 8, w_ar, 43 if retrato else 33, fundo=COR_SUPERFICIE)
     _adicionar_rotulo(layout, "ÁREA TOTAL", x_ar + 3, y_ar + 9, w_ar - 6, 5, 7, True,
                       cor_texto=COR_DESTAQUE)
     item_area = _adicionar_rotulo(
         layout, f"{_numero_tabela(dados['area_m2'])} m²",
-        x_ar + 3, y_ar + 14, w_ar - 6, 7, 12, True,
+        x_ar + 3, y_ar + 14, w_ar - 6, 8 if retrato else 7, 14 if retrato else 12, True,
     )
     item_area.setId("agrimensura_area_perimetro")
     _adicionar_rotulo(layout, f"{_numero_tabela(dados['area_ha'])} ha",
-        x_ar + 3, y_ar + 21, w_ar - 6, 5, 8, cor_texto=COR_TEXTO_SECUNDARIO).setId("agrimensura_area_hectares")
-    _adicionar_rotulo(layout, "PERÍMETRO", x_ar + 3, y_ar + 27, w_ar - 6, 5, 7, True,
+        x_ar + 3, y_ar + (25 if retrato else 21), w_ar - 6, 5, 8, cor_texto=COR_TEXTO_SECUNDARIO).setId("agrimensura_area_hectares")
+    _adicionar_rotulo(layout, "PERÍMETRO", x_ar + 3, y_ar + (34 if retrato else 27), w_ar - 6, 5, 7, True,
                       cor_texto=COR_DESTAQUE)
     item_perimetro = _adicionar_rotulo(
-        layout, f"{_numero_tabela(dados['perimetro_m'])} m", x_ar + 3, y_ar + 32, w_ar - 6, 7, 10, True,
+        layout, f"{_numero_tabela(dados['perimetro_m'])} m", x_ar + 3, y_ar + (40 if retrato else 32), w_ar - 6, 8 if retrato else 7, 11 if retrato else 10, True,
     )
     item_perimetro.setId("agrimensura_perimetro_valor")
-    _adicionar_cabecalho(layout, "ASSINATURAS", x_ass, y_ass, w_ass, 7, 7)
+    _adicionar_cabecalho(layout, "ASSINATURAS", x_ass, y_ass, w_ass, 7, 7).setId("agrimensura_titulo_assinaturas")
     _adicionar_regra(layout, x_ass + 1, y_ass + 14, w_ass - 3)
     _adicionar_rotulo(
         layout, "Proprietário(a)",
@@ -2109,17 +2162,17 @@ def gerar_layout(dados, identificacao, nome="Planta_Agrimensura", formato_folha=
     item_referencia = _adicionar_rotulo(
         layout, texto_referencia,
         x_ref, y_ref + 7, w_ref,
-        37 if retrato else ((19 if compacto_a4 else 24) if formato_folha == "A4" else (22 if fechamento_presente else 20)),
+        24 if retrato else ((19 if compacto_a4 else 24) if formato_folha == "A4" else (22 if fechamento_presente else 20)),
         5.5 if fechamento_presente else 6,
         False, True, fundo=COR_PAINEL,
         alinhamento_vertical=Qt.AlignmentFlag.AlignTop)
     item_referencia.setId("agrimensura_referencia_cartografica")
 
-    _adicionar_cabecalho(layout, "CONVENÇÕES", x_conv, y_conv, w_conv, 7, 9)
-    _adicionar_rotulo(layout, "", x_conv, y_conv + 7, w_conv, 11, 6, False, True, fundo=COR_PAINEL)
+    _adicionar_cabecalho(layout, "CONVENÇÕES", x_conv, y_conv, w_conv, 7, 9).setId("agrimensura_titulo_convencoes")
+    _adicionar_rotulo(layout, "", x_conv, y_conv + 7, w_conv, 22 if retrato else 11, 6, False, True, fundo=COR_PAINEL)
     if retrato:
         for i, texto in enumerate(("Limite cadastral", "Vértices", "Grade do SRC projetado")):
-            yy = y_conv + 10 + i * 8
+            yy = y_conv + 8 + i * 6
             if i == 0:
                 _adicionar_amostra_legenda(layout, x_conv + 3, yy + 2, 8, 0.8, COR_LIMITE)
             elif i == 1:
@@ -2127,7 +2180,7 @@ def gerar_layout(dados, identificacao, nome="Planta_Agrimensura", formato_folha=
             else:
                 _adicionar_amostra_legenda(layout, x_conv + 5.4, yy + 1, 0.7, 3.2, COR_DESTAQUE)
                 _adicionar_amostra_legenda(layout, x_conv + 4.15, yy + 2.25, 3.2, 0.7, COR_DESTAQUE)
-            _adicionar_rotulo(layout, texto, x_conv + 15, yy, w_conv - 18, 7, 7)
+            _adicionar_rotulo(layout, texto, x_conv + 15, yy, w_conv - 18, 5, 7)
     else:
         _adicionar_convencoes_paisagem(layout, dados, formato_folha, dx_conv_esq, dx_conv_dir, dy_conv)
 
@@ -2304,7 +2357,9 @@ def gerar_layout_tematico(
 
 
 def _compor_tematico_retrato(layout, dados, identificacao, tema, titulo, fontes, data_referencia, fator):
-    """Mapa acima e legenda/cadastro abaixo, sem comprimir a composição lateral."""
+    """Mapa amplo acima de uma faixa de legenda e informações técnicas."""
+    from qgis.core import QgsLayerTreeGroup, QgsLegendRenderer, QgsMapLayerLegendUtils
+
     layout.setCustomProperty("agrimensura/estilo", "minimalista")
     layout.setCustomProperty("agrimensura/identidade", "vertia")
     layout.setCustomProperty("agrimensura/revisao_visual", "3")
@@ -2318,27 +2373,29 @@ def _compor_tematico_retrato(layout, dados, identificacao, tema, titulo, fontes,
     mapa.setId("agrimensura_mapa_tematico")
     layout.addLayoutItem(mapa)
     mapa.setCrs(dados["crs"])
-    mapa.attemptMove(QgsLayoutPoint(24, 40))
-    mapa.attemptResize(QgsLayoutSize(249, 215))
+    mapa.attemptMove(QgsLayoutPoint(10, 34))
+    mapa.attemptResize(QgsLayoutSize(277, 222))
     mapa.setFollowVisibilityPresetName(tema)
     mapa.setFollowVisibilityPreset(True)
     mapa.setKeepLayerSet(False)
     mapa.setFrameEnabled(True)
     mapa.setFrameStrokeColor(COR_BORDA)
-    extensao = _extensao_centralizada(dados["geometria"], 249, 215, margem=1.55)
+    extensao = _extensao_centralizada(dados["geometria"], 277, 222, margem=1.55)
     mapa.setExtent(extensao)
     _configurar_grade_coordenadas(mapa, extensao, anotacoes=True)
-    _adicionar_escala_grafica(layout, mapa, 28, 246, extensao, largura_segmento=12)
-    _adicionar_seta_norte(layout, 262, 65, 0, 13, "N", COR_PRIMARIA)
+    _adicionar_escala_grafica(layout, mapa, 14, 247, extensao, largura_segmento=12)
+    _adicionar_seta_norte(layout, 274, 65, 0, 13, "N", COR_PRIMARIA)
 
     legenda = QgsLayoutItemLegend(layout)
     legenda.setId("agrimensura_legenda_tematico")
     legenda.setTitle("LEGENDA")
     legenda.setLinkedMap(mapa)
-    legenda.setAutoUpdateModel(True)
+    # Um modelo próprio permite quebrar os rótulos sem renomear as camadas
+    # ou alterar o renderer e o tema salvos no projeto.
+    legenda.setAutoUpdateModel(False)
     legenda.setColumnCount(1)
-    legenda.setSymbolWidth(7)
-    legenda.setSymbolHeight(4)
+    legenda.setSymbolWidth(6)
+    legenda.setSymbolHeight(3.5)
     legenda.setWrapString("\n")
     for componente in (QgsLegendStyle.Style.Title, QgsLegendStyle.Style.Group, QgsLegendStyle.Style.Subgroup, QgsLegendStyle.Style.SymbolLabel):
         fonte_legenda = QFont("Arial")
@@ -2346,18 +2403,92 @@ def _compor_tematico_retrato(layout, dados, identificacao, tema, titulo, fontes,
         fonte_legenda.setBold(componente == QgsLegendStyle.Style.Title)
         legenda.setStyleFont(componente, fonte_legenda)
     legenda.setFontColor(COR_TEXTO)
-    layout.addLayoutItem(legenda)
-    legenda.attemptMove(QgsLayoutPoint(10, 267))
-    legenda.attemptResize(QgsLayoutSize(127, 126))
+    modelo_legenda = legenda.model()
+    temas = layout.project().mapThemeCollection()
+    camadas_tema = set(temas.mapThemeVisibleLayerIds(tema))
+    registros_tema = {camada.id(): registro
+                     for registro in temas.mapThemeState(tema).layerRecords()
+                     for camada in [registro.layer()] if camada}
+    modelo_legenda.setLayerStyleOverrides(temas.mapThemeStyleOverrides(tema))
+    # As fontes da legenda já estão no tamanho final: a geometria do item
+    # ainda será reduzida para A4. Reservar símbolo, margens e separação.
+    largura_texto = max(12.0, 88.0 * fator - 18.0)
+    if hasattr(legenda, "setAutoWrapLinesAfter"):
+        legenda.setAutoWrapLinesAfter(largura_texto)
 
-    _adicionar_regra(layout, 144, 265, 143, COR_CARIMBO, 133)
-    _adicionar_cabecalho(layout, "IMÓVEL E ÁREA DE ESTUDO", 147, 266, 137, 7, 8)
+    def quebrar_rotulo(texto, componente):
+        return "\n".join(_linhas_para_largura(
+            str(texto), largura_texto, legenda.style(componente).font()))
+
+    def preparar_grupo(grupo):
+        for no in list(grupo.children()):
+            if isinstance(no, QgsLayerTreeGroup):
+                preparar_grupo(no)
+                if not no.children():
+                    grupo.removeChildNode(no)
+                else:
+                    no.setName(quebrar_rotulo(no.name(), QgsLegendStyle.Style.Group))
+                continue
+            if no.layerId() not in camadas_tema:
+                grupo.removeChildNode(no)
+                continue
+            no.setCustomProperty("legend/title-label", quebrar_rotulo(
+                no.customProperty("legend/title-label", no.name()), QgsLegendStyle.Style.Subgroup))
+            originais = modelo_legenda.layerOriginalLegendNodes(no)
+            registro = registros_tema.get(no.layerId())
+            if registro and registro.usingLegendItems:
+                # Qt.UserRole é o identificador da regra nas APIs desde QGIS 2.
+                ordem = [i for i, item in enumerate(originais)
+                         if str(item.data(Qt.ItemDataRole.UserRole)) in registro.checkedLegendItems]
+                QgsMapLayerLegendUtils.setLegendNodeOrder(no, ordem)
+            for i, item in enumerate(originais):
+                QgsMapLayerLegendUtils.setLegendNodeUserLabel(no, i, quebrar_rotulo(
+                    item.data(Qt.ItemDataRole.DisplayRole), QgsLegendStyle.Style.SymbolLabel))
+            modelo_legenda.refreshLayerLegend(no)
+
+    preparar_grupo(modelo_legenda.rootGroup())
+    contexto_legenda = QgsLayoutUtils.createRenderContextForLayout(layout, None)
+    tamanho_legenda = QgsLegendRenderer(modelo_legenda, legenda.legendSettings()).minimumSize(contexto_legenda)
+    if tamanho_legenda.width() > 88.0 * fator + 0.1 or tamanho_legenda.height() > 131.0 * fator + 0.1:
+        gerente = layout.project().layoutManager()
+        if layout in gerente.printLayouts():
+            gerente.removeLayout(layout)
+        raise ValueError(
+            "A legenda do tema não cabe na área disponível da planta em retrato. "
+            "Ajuste as classes visíveis no tema, experimente uma folha maior ou a orientação "
+            "Paisagem e crie novamente o mapa temático. Nenhum texto foi cortado.")
+    layout.addLayoutItem(legenda)
+    legenda.attemptMove(QgsLayoutPoint(10, 266))
+    legenda.attemptResize(QgsLayoutSize(88, 120))
+
     fonte = QFont("Arial")
     fonte.setPointSizeF(max(8.0, 7.0 / fator))
     entrelinha = QgsLayoutUtils.fontHeightMM(fonte) + 0.7
+    texto_cadastro = (
+        f"Imóvel: {cadastro.get('imovel') or 'Não informado'}\n"
+        f"Área: {_numero_tabela(dados['area_m2'])} m² ({_numero_tabela(dados['area_ha'])} ha)\n"
+        f"Perímetro: {_numero_tabela(dados['perimetro_m'])} m\n"
+        f"Responsável: {cadastro.get('responsavel') or 'Não informado'}"
+    )
+    texto_referencia = (
+        f"SRC: {dados['crs_authid']} — {dados['crs_descricao']}\n"
+        f"Escala: {_texto_escala(mapa, extensao, fator)}\n"
+        f"Fontes: {cadastro.get('fontes') or 'Não informadas'}\n"
+        f"Referência: {cadastro.get('data_referencia') or 'Não informada'}"
+    )
+    altura_cadastro = min(42.0, max(24.0,
+        len(_linhas_para_largura(texto_cadastro, 176.0, fonte)) * entrelinha + 0.6))
+    y_referencia = 275.0 + altura_cadastro + 5.0
+    y_texto_referencia = y_referencia + 9.0
+    altura_referencia = min(394.0 - y_texto_referencia, max(27.0,
+        len(_linhas_para_largura(texto_referencia, 176.0, fonte)) * entrelinha + 0.6))
+    altura_painel = y_texto_referencia + altura_referencia + 3.0 - 264.0
+    _adicionar_regra(layout, 103, 264, 184, COR_CARIMBO, altura_painel)
+    _adicionar_regra(layout, 103, 264, 0.7, COR_MARCO, altura_painel)
+    _adicionar_cabecalho(layout, "IMÓVEL E ÁREA DE ESTUDO", 107, 266, 177, 7, 8)
 
     def texto_medido(texto, y, altura):
-        linhas = _linhas_para_largura(texto, 136.0, fonte)
+        linhas = _linhas_para_largura(texto, 176.0, fonte)
         if len(linhas) * entrelinha + 0.6 > altura:
             capacidade = max(1, int((altura - 0.6) / entrelinha) - 2)
             visivel = "\n".join(linhas[:capacidade] + ["Dados completos em folha complementar."])
@@ -2365,20 +2496,12 @@ def _compor_tematico_retrato(layout, dados, identificacao, tema, titulo, fontes,
             layout.setCustomProperty("agrimensura/identificacao_complementar", complemento + "\n\n" + texto)
         else:
             visivel = "\n".join(linhas)
-        _adicionar_rotulo(layout, visivel, 147, y, 137, altura, fonte.pointSizeF(),
+        _adicionar_rotulo(layout, visivel, 107, y, 177, altura, fonte.pointSizeF(),
             alinhamento_vertical=Qt.AlignmentFlag.AlignTop)
 
-    texto_medido(
-        f"Imóvel: {cadastro.get('imovel') or 'Não informado'}\n"
-        f"Área: {_numero_tabela(dados['area_m2'])} m² ({_numero_tabela(dados['area_ha'])} ha)\n"
-        f"Perímetro: {_numero_tabela(dados['perimetro_m'])} m\n"
-        f"Responsável: {cadastro.get('responsavel') or 'Não informado'}", 275, 47)
-    _adicionar_cabecalho(layout, "REFERÊNCIA CARTOGRÁFICA", 147, 326, 137, 7, 8)
-    texto_medido(
-        f"SRC: {dados['crs_authid']} — {dados['crs_descricao']}\n"
-        f"Escala: {_texto_escala(mapa, extensao, fator)}\n"
-        f"Fontes: {cadastro.get('fontes') or 'Não informadas'}\n"
-        f"Referência: {cadastro.get('data_referencia') or 'Não informada'}", 335, 61)
+    texto_medido(texto_cadastro, 275, altura_cadastro)
+    _adicionar_cabecalho(layout, "REFERÊNCIA CARTOGRÁFICA", 107, y_referencia, 177, 7, 8)
+    texto_medido(texto_referencia, y_texto_referencia, altura_referencia)
     if layout.customProperty("agrimensura/titulo_extenso", False):
         complemento = layout.customProperty("agrimensura/identificacao_complementar", "")
         layout.setCustomProperty("agrimensura/identificacao_complementar",

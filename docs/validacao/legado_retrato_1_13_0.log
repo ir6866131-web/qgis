@@ -1,0 +1,16 @@
+VALIDACAO DE LAYOUT LEGADO - RETRATO A4
+Origem: pacote ZIP 1.12.3; destino: fonte 1.13.0.
+Ambiente: 3.44.12-Solothurn; processos Python/QGIS separados.
+SHA256 ZIP legado: 34273b317c63b5f2ff190adcdf5ba2738bfe520c98a2019aa05a115e5fd55dc4
+Geometria original: identica; vetores preservados em GeoPackage para reabertura.
+Restaurar vinculos + acao real Atualizar Planta: OK, sem erros/modais.
+Itens preservados: 120; folhas A4 retrato: 2.
+Maior deslocamento apos reabrir/restaurar/atualizar: 0.000478247 mm.
+Maior redimensionamento apos reabrir/restaurar/atualizar: 0.000000000 mm.
+Mapa antes: {"scale": 6810.973795506689, "extent": [499575.5918367347, 6999910.0, 500524.4081632653, 7001090.0], "pos": [7.07143, 24.0429], "size": [139.307, 173.24982233501842]}
+Mapa depois: {"scale": 6810.973795506689, "extent": [499575.5918367347, 6999910.0, 500524.4081632653, 7001090.0], "pos": [7.07143, 24.0429], "size": [139.307, 173.24982233501842]}
+SVG legado: base 48 mm; 48 x (297/420) = 33.942857142857 mm antes da gravacao.
+QGZ arredonda o simbolo para 33.942900000000 mm (delta 0.000042857143 mm); a versao 1.13 preserva esse tamanho e os hashes SVG dos tres nortes.
+Preferencias manuais da grade revisao 1: cruz 2.65, linha 0.24, cor #6f8775, intervalos 17/23, offsets 3.25/-4.5, fonte 8 pt e distancia 2.4 preservados.
+Composicao legada: mantida; nenhuma aplicacao automatica da nova composicao retrato.
+RESULTADO: APROVADO

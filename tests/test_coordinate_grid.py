@@ -9,7 +9,7 @@ from xml.etree import ElementTree
 from tests import test_layout_outputs as fixtures
 from tests.test_geometry_logic import QGIS_APP, modulo_dialogo
 from qgis.core import (
-    Qgis, QgsCoordinateReferenceSystem, QgsExpression, QgsGeometry,
+    Qgis, QgsCoordinateReferenceSystem, QgsExpression, QgsExpressionContextScope, QgsGeometry,
     QgsLayerTreeModel, QgsLayoutExporter, QgsLayoutItemMapGrid,
     QgsMapThemeCollection, QgsPointXY, QgsProject, QgsTextFormat, QgsUnitTypes,
 )
@@ -299,6 +299,89 @@ class CoordinateGridTests(unittest.TestCase):
         exportar.assert_called_once()
         self.conferir_grade(mapa, dados["crs"])
         self.assertEqual(self.assinatura_mapa(mapa), antes)
+
+    def avaliar_rotulo(self, mapa, eixo, valor):
+        contexto = mapa.grid().createExpressionContext()
+        escopo = QgsExpressionContextScope()
+        escopo.setVariable("grid_axis", eixo)
+        escopo.setVariable("grid_number", valor)
+        contexto.appendScope(escopo)
+        expressao = QgsExpression(mapa.grid().annotationExpression())
+        self.assertFalse(expressao.hasParserError(), expressao.parserErrorString())
+        resultado = expressao.evaluate(contexto)
+        self.assertFalse(expressao.hasEvalError(), expressao.evalErrorString())
+        return resultado
+
+    def test_margem_de_dez_milimetros_reage_a_zoom_e_giro_sem_reconfigurar_grade(self):
+        dados = self.dados()
+        for tipo in ("cadastral", "tematico"):
+            _, mapa = self.criar(dados, tipo)
+            escala = mapa.scale()
+            expressao_original = mapa.grid().annotationExpression()
+            for giro, ampliacao in ((0, 1), (31, 1.4), (-27, 0.7)):
+                mapa.setScale(escala * ampliacao)
+                mapa.setMapRotation(giro)
+                cantos = mapa.visibleExtentPolygon()
+                for eixo, fim, comprimento in (
+                        ("x", cantos[1], mapa.sizeWithUnits().width()),
+                        ("y", cantos[3], mapa.sizeWithUnits().height())):
+                    for distancia, visivel in ((9.8, False), (10.2, True),
+                                               (comprimento / 2, True),
+                                               (comprimento - 10.2, True),
+                                               (comprimento - 9.8, False)):
+                        with self.subTest(tipo=tipo, giro=giro, eixo=eixo, distancia=distancia):
+                            # Pontos independentes nas bordas nativas do QGIS,
+                            # em distâncias físicas da folha já redimensionada.
+                            fracao = distancia / comprimento
+                            e = cantos[0].x() + (fim.x() - cantos[0].x()) * fracao
+                            n = cantos[0].y() + (fim.y() - cantos[0].y()) * fracao
+                            valor = e if eixo == "x" else n
+                            rotulo = self.avaliar_rotulo(mapa, eixo, valor)
+                            esperado = (self.numero_formatado(valor, mapa.grid().annotationPrecision())
+                                        + (" E" if eixo == "x" else " N")) if visivel else ""
+                            self.assertEqual(rotulo, esperado)
+                self.assertEqual(mapa.grid().annotationExpression(), expressao_original)
+
+    def test_svg_retrato_omite_coordenadas_dos_cantos_e_preserva_as_centrais(self):
+        layout, mapa = self.criar(self.dados(), "tematico")
+        grade = mapa.grid()
+        expressao_com_margem = grade.annotationExpression()
+        escala = mapa.scale()
+        for giro, ampliacao in ((0, 1), (31, 1.4)):
+            with self.subTest(giro=giro, ampliacao=ampliacao):
+                mapa.setScale(escala * ampliacao)
+                mapa.setMapRotation(giro)
+                cantos = mapa.visibleExtentPolygon()
+                e_canto = cantos[0].x() + (cantos[1].x() - cantos[0].x()) * 2 / mapa.sizeWithUnits().width()
+                n_canto = cantos[0].y() + (cantos[3].y() - cantos[0].y()) * 2 / mapa.sizeWithUnits().height()
+                grade.setOffsetX(e_canto % grade.intervalX())
+                grade.setOffsetY(n_canto % grade.intervalY())
+                e_meio = self.valor_central_da_grade(min(cantos[0].x(), cantos[1].x()),
+                    max(cantos[0].x(), cantos[1].x()), grade.intervalX(), grade.offsetX())
+                n_meio = self.valor_central_da_grade(min(cantos[0].y(), cantos[3].y()),
+                    max(cantos[0].y(), cantos[3].y()), grade.intervalY(), grade.offsetY())
+                rotulos_cantos = {self.numero_formatado(e_canto) + " E", self.numero_formatado(n_canto) + " N"}
+                grade.setAnnotationExpression(layouts.EXPRESSAO_COORDENADA_GRADE.format(precisao=0))
+                mapa.refresh()
+                # Comprova que os rótulos realmente seriam desenhados sem a
+                # margem, em vez de aceitar um SVG sem anotações como sucesso.
+                self.assertTrue(rotulos_cantos.issubset(self.textos_svg(layout)))
+                grade.setAnnotationExpression(expressao_com_margem)
+                mapa.refresh()
+                textos = self.textos_svg(layout)
+                self.assertTrue(rotulos_cantos.isdisjoint(textos))
+                self.assertIn(self.numero_formatado(e_meio) + " E", textos)
+                self.assertIn(self.numero_formatado(n_meio) + " N", textos)
+
+    def test_paisagem_e_layout_sem_orientacao_preservam_expressao_original(self):
+        dados = self.dados()
+        for tipo in ("cadastral", "tematico"):
+            layout, mapa = self.criar(dados, tipo, orientacao="Paisagem")
+            esperado = layouts.EXPRESSAO_COORDENADA_GRADE.format(precisao=mapa.grid().annotationPrecision())
+            self.assertEqual(mapa.grid().annotationExpression(), esperado)
+            layout.removeCustomProperty("agrimensura/orientacao_folha")
+            layouts._configurar_grade_coordenadas(mapa, mapa.extent())
+            self.assertEqual(mapa.grid().annotationExpression(), esperado)
 
 
 if __name__ == "__main__":

@@ -47,6 +47,8 @@ que toda a suíte terminou.
 | `test_layout_outputs.py` | Folhas, paginação, escala, auxiliares e curvas sobre raster sintético |
 | `test_identity_layout.py` | Integridade dos cadastros extensos, dimensões dos textos e folhas complementares |
 | `test_page_orientation.py` | Retrato e paisagem ISO, escolha automática, paginação, escala e reabertura dos vínculos |
+| `test_portrait_legend.py` | Legenda temática com nomes longos, classes do tema, reabertura e limite de espaço sem corte |
+| `test_portrait_composition.py` | Mapa em largura completa, carimbo dinâmico, faixa de referências e integridade da nova composição em retrato |
 | `test_coordinate_grid.py` | Cruzes, coordenadas E/N realmente renderizadas, sinais, SRC personalizado, reabertura e migração da grade |
 | `test_orientation_persistence.py` | Preferência por imóvel, legado e recuperação em projetos e entregas GeoPackage |
 | `test_north_diagram.py` | Nortes, rotação, anotações e restauração dos vínculos |
@@ -81,13 +83,23 @@ famílias dependentes do QGIS.
 Para reproduzir as amostras visuais A3/A4, inclusive cadastro extenso:
 
 ```powershell
-python tests/visual/render_samples.py --output output/vertia_1_12/retrato --orientation Retrato
-python tests/visual/render_samples.py --output output/vertia_1_12/paisagem --orientation Paisagem
-python tests/visual/render_samples.py --output output/vertia_1_12/automatico --orientation Automática --only a3_faixa_vertical --only a3_faixa_horizontal
-python tests/visual/render_samples.py --output output/vertia_1_12/tematico_retrato --orientation Retrato --thematic --only a4_6v --only a4_longo_fechamento
+python tests/visual/render_samples.py --output output/vertia_1_13/retrato --orientation Retrato
+python tests/visual/render_samples.py --output output/vertia_1_13/paisagem --orientation Paisagem
+python tests/visual/render_samples.py --output output/vertia_1_13/automatico --orientation Automática --only a3_faixa_vertical --only a3_faixa_horizontal
+python tests/visual/render_samples.py --output output/vertia_1_13/tematico_retrato --orientation Retrato --thematic --only a4_6v --only a4_longo_fechamento
 ```
 
 Os logs de validação preservados ficam em `docs/validacao/`.
+
+A família da nova composição também pode ser executada separadamente:
+
+```powershell
+python run_tests.py --pattern test_portrait_composition.py
+```
+
+As amostras em `output/vertia_1_13/` são fictícias. A revisão passou com
+232 testes em 04/12/2026. Consulte `RESULTADOS.md` para os comandos, a
+conferência visual e os registros de segurança e compatibilidade.
 
 Os testes verificam resultados analíticos, invariâncias, integridade dos dados e
 falhas simuladas. Variações dentro de `subTest` são cenários do mesmo método;

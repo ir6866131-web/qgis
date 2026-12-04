@@ -1,4 +1,22 @@
-# Validação atual — VÉRTIA 1.12.3
+# Validação atual — VÉRTIA 1.13.0
+
+Em 04/12/2026, a suíte completa passou com **232 testes em 249,093 segundos**, sem falhas, erros ou testes ignorados. Ambiente: Windows, QGIS 3.44.12 e Python 3.12.13.
+
+```powershell
+python run_tests.py > docs/validacao/testes_1_13_0.log 2>&1
+```
+
+Os 12 testes novos cobrem composição em retrato (6), legenda temática (3) e cantos da grade (3). Há cenários A4/A3 com imóveis altos, largos e quadrados, escolha automática, texto integral, fontes de pelo menos 7 pontos, medidas, atualização sem mudar escala, suplemento separado do roteiro, SVG com E/N, giro e zoom. A legenda conserva somente camadas/classes do tema, quebra nomes extensos, permanece editável e sobrevive à reabertura QGZ com estilos; conteúdo que excede a área interrompe a geração sem deixar layout parcial.
+
+As amostras fictícias em `output/vertia_1_13/` incluem sete plantas cadastrais em retrato, duas em paisagem e quatro temáticas: **25 folhas** com estrutura PDF, dimensões ISO e arquivos PNG conferidos. PDFs representativos foram renderizados com Poppler e inspecionados, incluindo roteiro de 120 vértices, cadastro complementar e fontes extensas. A exportação PDF do Qt arredonda a dimensão ao ponto tipográfico (até aproximadamente 0,18 mm); o layout nativo mantém o tamanho ISO. O registro está em `docs/validacao/retrato_qa_1_13_0.log` e nos logs de renderização.
+
+Um retrato A4 criado pelo ZIP real 1.12.3 foi reaberto em processo separado pela 1.13.0 e atualizado pelo diálogo do plugin. Seus 120 itens e duas folhas conservaram escala, enquadramento, dimensões, SVGs dos nortes e preferências manuais da grade. O registro está em `docs/validacao/legado_retrato_1_13_0.log`.
+
+O Bandit 1.9.4 analisou os 15 módulos de execução com as regras padrão: **zero ocorrências e zero erros**. Relatório: `docs/validacao/bandit_1_13_0.json`. O instalador e sua varredura isolada são registrados em `docs/validacao/pacote_1_13_0.log` e `docs/validacao/bandit_pacote_1_13_0.json`.
+
+Veja o [guia da composição em retrato](../docs/RETRATO_1_13.md). A validação efetiva continua restrita ao ambiente acima.
+
+## Histórico da segurança 1.12.3
 
 Em 02/12/2026, a suíte completa passou com **220 testes em 239,624 segundos**, sem falhas, erros ou testes ignorados. Ambiente: Windows, QGIS 3.44.12 e Python 3.12.13.
 
