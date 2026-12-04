@@ -59,6 +59,9 @@ que toda a suíte terminou.
 | `test_cadastral_import.py` | Atributos SIGEF disponíveis, aliases, nulos, códigos e conflitos |
 | `test_crs_detection.py` | Fuso/hemisfério UTM, SRC nativo, antimeridiano e limites de uso |
 | `test_calculation_validation.py` | Oráculos numéricos, dados corrompidos, diagnóstico geométrico e JSON/HTML |
+| `test_calculation_audit.py` | Referências analíticas, Bowditch racional, invariâncias e rejeição de entradas inválidas |
+| `test_document_consistency.py` | Mesmos dados em TXT/DOCX/CSV e tabela/SVG da planta, incluindo todas as páginas |
+| `test_document_freshness_audit.py` | Emissão real após alterações e prevenção de cadastro ou roteiro desatualizados no PDF |
 | `test_cadastral_workflow.py` | Abas reais, clientes por serviço, preenchimento revisado, UTM e relatório |
 | `test_packaging.py` | Conteúdo, metadados e reprodutibilidade do ZIP |
 | `test_release_resilience.py` | Preservação do pacote anterior quando um build falha |
@@ -128,3 +131,8 @@ Word ou no LibreOffice. A suíte do plugin fica em `tests/`; os estudos da pasta
 
 O registro da execução ampliada e seus comandos estão em
 [`RESULTADOS.md`](RESULTADOS.md).
+
+A auditoria entre memorial e planta é reproduzida com
+`python tests/visual/render_document_audit.py`. As peças fictícias ficam em
+`output/auditoria_1_14_1/`; critérios e limites estão em
+[`AUDITORIA_MEMORIAL_PLANTA_1_14_1.md`](../docs/AUDITORIA_MEMORIAL_PLANTA_1_14_1.md).

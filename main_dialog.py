@@ -1131,14 +1131,47 @@ class AgrimensuraDialog(QDialog):
             pass  # calcular() apresenta a falha e descarta qualquer resultado antigo.
         return self.calcular()
 
+    def _assinatura_cadastro_layout(self):
+        identificacao = self._identificacao()
+        campos = ("imovel", "proprietario", "matricula", "municipio", "responsavel", "crea",
+                  "art_rrt", "codigo_credenciado", "fontes", "data_referencia")
+        snapshot = {campo: identificacao.get(campo, "") for campo in campos}
+        return sha256(json.dumps(snapshot, ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8")).hexdigest()
+
+    def _assinatura_documental_layout(self):
+        campos_vertices = ("id", "tipo", "norte", "leste", "latitude", "longitude")
+        campos_segmentos = ("distancia_m", "azimute_graus", "azimute_dms", "rumo_dms",
+                            "angulo_interno_graus", "angulo_interno_dms", "tipo_limite", "confrontante")
+        snapshot = {
+            "cadastro": self._assinatura_cadastro_layout(),
+            "medidas": {campo: self.dados.get(campo) for campo in ("area_m2", "area_ha", "perimetro_m")},
+            "vertices": [{campo: v.get(campo) for campo in campos_vertices} for v in self.dados["vertices"]],
+            "segmentos": [{**{campo: s.get(campo) for campo in campos_segmentos},
+                "inicio": s["inicio"]["id"], "fim": s["fim"]["id"]} for s in self.dados["segmentos"]],
+            "fechamento": self.dados.get("fechamento_caderneta"),
+        }
+        bruto = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, allow_nan=False)
+        return sha256(bruto.encode("utf-8")).hexdigest()
+
+    def _validar_cadastro_layout(self, layout):
+        if layout.customProperty("agrimensura/assinatura_cadastro", "") != self._assinatura_cadastro_layout():
+            raise ValueError(
+                "O cadastro da planta mudou ou o layout é de uma versão sem vínculo cadastral. "
+                "Crie novamente a planta para atualizar título, carimbo e eventuais folhas complementares. "
+                "A planta anterior foi preservada para conferência."
+            )
+
     def _registrar_calculo_layout(self, layout):
         layout.setCustomProperty("agrimensura/fingerprint_geometria", self.dados["fingerprint_geometria"])
         layout.setCustomProperty("agrimensura/crs_calculo_wkt", self.dados["crs_wkt"])
+        layout.setCustomProperty("agrimensura/assinatura_cadastro", self._assinatura_cadastro_layout())
+        layout.setCustomProperty("agrimensura/assinatura_documental", self._assinatura_documental_layout())
 
     def _calculo_layout_atual(self, layout):
         return (
             layout.customProperty("agrimensura/fingerprint_geometria", "") == self.dados["fingerprint_geometria"]
             and layout.customProperty("agrimensura/crs_calculo_wkt", "") == self.dados["crs_wkt"]
+            and layout.customProperty("agrimensura/assinatura_documental", "") == self._assinatura_documental_layout()
         )
 
     def conferir_relatorio_tecnico(self):
@@ -1750,6 +1783,7 @@ class AgrimensuraDialog(QDialog):
             return False
         try:
             if self.layout_gerado:
+                self._validar_cadastro_layout(self.layout_gerado)
                 from .layout_generator import atualizar_layout
                 atualizar_layout(self.layout_gerado, self.dados)
                 self._registrar_calculo_layout(self.layout_gerado)
@@ -1983,13 +2017,17 @@ class AgrimensuraDialog(QDialog):
             self.criar_layout()
         if not self.layout_para_pdf:
             return
-        if not self._calculo_layout_atual(self.layout_para_pdf):
-            if self.layout_para_pdf is self.layout_gerado:
-                if not self.atualizar_planta():
-                    return
-            else:
-                QMessageBox.warning(self, "Atualizar mapa temático", "A geometria ou o SRC do imóvel mudou. Crie novamente o mapa temático antes de exportar o PDF.")
+        if self.layout_para_pdf is self.layout_gerado:
+            try:
+                self._validar_cadastro_layout(self.layout_gerado)
+                from .layout_generator import validar_atualizacao_layout
+                validar_atualizacao_layout(self.layout_gerado, self.dados)
+            except Exception as erro:
+                QMessageBox.warning(self, "Não foi possível atualizar a planta", str(erro))
                 return
+        elif not self._calculo_layout_atual(self.layout_para_pdf):
+            QMessageBox.warning(self, "Atualizar mapa temático", "Os dados do imóvel, o cadastro ou o SRC mudaram. Crie novamente o mapa temático antes de exportar o PDF.")
+            return
         nome_padrao = "mapa_tematico.pdf" if self.layout_para_pdf is self.layout_tematico else "planta_agrimensura.pdf"
         caminho, _ = QFileDialog.getSaveFileName(
             self, "Exportar layout em PDF", nome_padrao, "PDF (*.pdf)"
@@ -1997,6 +2035,10 @@ class AgrimensuraDialog(QDialog):
         if not caminho:
             return
         try:
+            # Só modifica as auxiliares após confirmar a saída. O roteiro
+            # depende também de confrontantes, tipos e códigos, além do WKB.
+            if self.layout_para_pdf is self.layout_gerado and not self.atualizar_planta():
+                return
             from .layout_generator import exportar_pdf_alta_resolucao
             exportar_pdf_alta_resolucao(self.layout_para_pdf, caminho)
             formato = self.formato_layout_pdf or self.formato_folha.currentData()

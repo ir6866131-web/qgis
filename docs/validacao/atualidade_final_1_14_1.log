@@ -1,0 +1,13 @@
+test_cadastro_novo_bloqueia_pdf_antigo_e_nova_planta_contem_identificacao_atual (tests.test_document_freshness_audit.DocumentFreshnessAuditTests.test_cadastro_novo_bloqueia_pdf_antigo_e_nova_planta_contem_identificacao_atual) ... ok
+test_geometria_buffer_paisagem_mantem_medidas_divisas_escala_e_extensao (tests.test_document_freshness_audit.DocumentFreshnessAuditTests.test_geometria_buffer_paisagem_mantem_medidas_divisas_escala_e_extensao) ... ok
+test_geometria_provider_retrato_mantem_medidas_divisas_escala_e_extensao (tests.test_document_freshness_audit.DocumentFreshnessAuditTests.test_geometria_provider_retrato_mantem_medidas_divisas_escala_e_extensao) ... ok
+test_limites_editados_atualizam_word_csv_json_e_pdf_sem_mover_mapa_paisagem (tests.test_document_freshness_audit.DocumentFreshnessAuditTests.test_limites_editados_atualizam_word_csv_json_e_pdf_sem_mover_mapa_paisagem) ... ok
+test_novo_vertice_emite_dados_atuais_mas_recusa_pdf_e_preserva_planta (tests.test_document_freshness_audit.DocumentFreshnessAuditTests.test_novo_vertice_emite_dados_atuais_mas_recusa_pdf_e_preserva_planta) ... ok
+test_pdf_restaura_area_e_tabela_vinculadas_alteradas_manualmente (tests.test_document_freshness_audit.DocumentFreshnessAuditTests.test_pdf_restaura_area_e_tabela_vinculadas_alteradas_manualmente) ... ok
+test_selecionar_outro_imovel_nao_contamina_planta_e_divisas_anteriores (tests.test_document_freshness_audit.DocumentFreshnessAuditTests.test_selecionar_outro_imovel_nao_contamina_planta_e_divisas_anteriores) ... ok
+test_src_destino_epsg_e_personalizado_bloqueiam_pdf_ate_recriacao (tests.test_document_freshness_audit.DocumentFreshnessAuditTests.test_src_destino_epsg_e_personalizado_bloqueiam_pdf_ate_recriacao) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 64.299s
+
+OK

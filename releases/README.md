@@ -1,6 +1,8 @@
 # Instalador VÉRTIA
 
-[Baixar VÉRTIA 1.14.0](https://github.com/ir6866131-web/qgis/raw/refs/heads/main/releases/pyqgis_agrimensura-1.14.0.zip)
+[Baixar VÉRTIA 1.14.1](https://github.com/ir6866131-web/qgis/raw/refs/heads/main/releases/pyqgis_agrimensura-1.14.1.zip)
+
+A versão 1.14.1 corrige a sincronização dos dados documentais e a legibilidade dos códigos na tabela da planta. Veja a [auditoria](../docs/AUDITORIA_MEMORIAL_PLANTA_1_14_1.md).
 
 A versão 1.14.0 acrescenta catálogo local de clientes, preenchimento cadastral pelos atributos da feição com conferência e origem, sugestão explícita de UTM e validação numérica com diagnóstico geométrico nos relatórios JSON/HTML. A janela separa dados cadastrais e dados do levantamento. Veja o [guia da versão](../docs/CADASTRO_E_VALIDACAO_1_14.md).
 
@@ -12,6 +14,6 @@ No QGIS, abra **Complementos > Gerenciar e Instalar Complementos > Instalar a pa
 
 O arquivo `.zip.sha256` ao lado do instalador permite conferir sua integridade. A pasta `releases/` contém o pacote instalável, enquanto o código-fonte completo, os testes e a documentação estão disponíveis na raiz do repositório.
 
-Ambiente de referência: Windows, QGIS 3.44.12 e Python 3.12.13. A suíte completa passou com 309 testes; 43 verificações de relatório e interface foram repetidas após o ajuste final dos rótulos. Os resultados estão em `tests/RESULTADOS.md`. A matriz completa de outras versões e sistemas ainda precisa de validação. As correções de enums não representam compatibilidade completa com QGIS 4; consulte o README principal para os limites conhecidos.
+Ambiente de referência: Windows, QGIS 3.44.12 e Python 3.12.13. A versão 1.14.1 passou com 338 testes e análise Bandit dos 19 módulos sem ocorrências. A comparação de cálculos, Word, CSV e planta está em `tests/RESULTADOS.md`. A matriz completa de outras versões e sistemas ainda precisa de validação. As correções de enums não representam compatibilidade completa com QGIS 4; consulte o README principal para os limites conhecidos.
 
 Para reproduzir o pacote, execute `python build_plugin.py` na raiz do projeto. Para executar os testes, use `python run_tests.py` com QGIS instalado.

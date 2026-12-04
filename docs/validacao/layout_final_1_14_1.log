@@ -1,0 +1,40 @@
+test_atualizar_a4_preserva_posicao_e_tamanho_das_anotacoes (tests.test_layout_outputs.LayoutOutputsTests.test_atualizar_a4_preserva_posicao_e_tamanho_das_anotacoes) ... ok
+test_atualizar_medidas_a4_mantem_metros_quadrados_e_hectares_separados (tests.test_layout_outputs.LayoutOutputsTests.test_atualizar_medidas_a4_mantem_metros_quadrados_e_hectares_separados) ... ok
+test_atualizar_preserva_escala_textual_em_todos_os_formatos (tests.test_layout_outputs.LayoutOutputsTests.test_atualizar_preserva_escala_textual_em_todos_os_formatos) ... ok
+test_atualizar_recusa_outro_imovel_antes_de_alterar_auxiliares (tests.test_layout_outputs.LayoutOutputsTests.test_atualizar_recusa_outro_imovel_antes_de_alterar_auxiliares) ... ok
+test_auxiliares_preservam_src_personalizado_sem_codigo_epsg (tests.test_layout_outputs.LayoutOutputsTests.test_auxiliares_preservam_src_personalizado_sem_codigo_epsg) ... ok
+test_criar_e_atualizar_plantas_preserva_as_demais (tests.test_layout_outputs.LayoutOutputsTests.test_criar_e_atualizar_plantas_preserva_as_demais) ... ok
+test_curvas_respeitam_nodata_e_banda_e_registram_parametros (tests.test_layout_outputs.LayoutOutputsTests.test_curvas_respeitam_nodata_e_banda_e_registram_parametros) ... ok
+test_escala_grafica_cabe_no_mapa_de_uma_parcela_estreita (tests.test_layout_outputs.LayoutOutputsTests.test_escala_grafica_cabe_no_mapa_de_uma_parcela_estreita) ... <WORKSPACE>\layout_generator.py:580: DeprecationWarning: QgsField constructor is deprecated
+  provedor.addAttributes([QgsField("vertex_id", QVariant.String), QgsField("rotulo", QVariant.String)])
+<WORKSPACE>\layout_generator.py:145: DeprecationWarning: QgsLayoutItemLabel.setFont() is deprecated
+  item.setFont(fonte)
+<WORKSPACE>\layout_generator.py:146: DeprecationWarning: QgsLayoutItemLabel.setFontColor() is deprecated
+  item.setFontColor(cor_texto or COR_TEXTO)
+<WORKSPACE>\layout_generator.py:231: DeprecationWarning: QgsLayoutItemLabel.setFont() is deprecated
+  nome.setFont(fonte)
+<WORKSPACE>\layout_generator.py:452: DeprecationWarning: QgsLayoutItemLabel.setFont() is deprecated
+  item.setFont(fonte)
+<WORKSPACE>\layout_generator.py:453: DeprecationWarning: QgsLayoutItemLabel.setFontColor() is deprecated
+  item.setFontColor(COR_TEXTO)
+<WORKSPACE>\layout_generator.py:1784: DeprecationWarning: QgsField constructor is deprecated
+  QgsField("Ini", QVariant.String), QgsField("Fim", QVariant.String),
+<WORKSPACE>\layout_generator.py:1785: DeprecationWarning: QgsField constructor is deprecated
+  QgsField("Azimute", QVariant.String), QgsField("Rumo", QVariant.String),
+<WORKSPACE>\layout_generator.py:1786: DeprecationWarning: QgsField constructor is deprecated
+  QgsField("Angulo", QVariant.String),
+<WORKSPACE>\layout_generator.py:1787: DeprecationWarning: QgsField constructor is deprecated
+  QgsField("Dist_m", QVariant.String),
+<WORKSPACE>\layout_generator.py:1788: DeprecationWarning: QgsField constructor is deprecated
+  QgsField("Norte_m", QVariant.String), QgsField("Leste_m", QVariant.String),
+<WORKSPACE>\layout_generator.py:1789: DeprecationWarning: QgsField constructor is deprecated
+  QgsField("Latitude", QVariant.String), QgsField("Longitude", QVariant.String),
+<WORKSPACE>\layout_generator.py:1790: DeprecationWarning: QgsField constructor is deprecated
+  QgsField("Limite", QVariant.String), QgsField("Confront", QVariant.String),
+ok
+test_roteiro_denso_cria_todas_as_folhas_necessarias (tests.test_layout_outputs.LayoutOutputsTests.test_roteiro_denso_cria_todas_as_folhas_necessarias) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 45.848s
+
+OK

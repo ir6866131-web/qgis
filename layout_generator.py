@@ -19,7 +19,7 @@ from qgis.core import (
     QgsFillSymbol, QgsMarkerSymbol, QgsSingleSymbolRenderer, QgsCsException,
     QgsLineSymbol, QgsTextFormat, QgsCoordinateReferenceSystem, QgsCoordinateTransform,
     QgsLayoutUtils, QgsLayoutTableStyle, QgsLayoutItemMarker, QgsLayoutNorthArrowHandler, QgsLegendStyle,
-    QgsSvgMarkerSymbolLayer,
+    QgsSvgMarkerSymbolLayer, QgsExpression,
 )
 from qgis.PyQt.QtCore import QVariant
 from qgis.PyQt.QtGui import QPolygonF
@@ -1819,6 +1819,90 @@ def _camada_roteiro_completo(segmentos, crs):
     return camada
 
 
+def _configurar_identificadores_roteiro(tabela, largura_disponivel):
+    """Reserva largura aos códigos e quebra só sua apresentação, sem cortar IDs.
+
+    WrapText só quebra palavras separadas por espaços. Expressões nativas de
+    coluna preservam os hífens e continuam portáteis ao salvar/reabrir a planta.
+    As demais colunas cedem apenas espaço que seus tokens e cabeçalhos não usam.
+    """
+    colunas = tabela.columns()
+    if len(colunas) < 2 or not tabela.vectorLayer():
+        return
+    fonte = tabela.contentTextFormat().font()
+    fonte.setPointSizeF(tabela.contentTextFormat().size())
+    fonte_cabecalho = tabela.headerTextFormat().font()
+    fonte_cabecalho.setPointSizeF(tabela.headerTextFormat().size())
+    valores = [[str(feicao[coluna.attribute()]) for coluna in colunas]
+               for feicao in tabela.vectorLayer().getFeatures()]
+    if not valores:
+        return
+    margem_seguranca = 0.4
+    larguras = [coluna.width() for coluna in colunas]
+    necessarias = [max(QgsLayoutUtils.textWidthMM(fonte, linha[i])
+                      for linha in valores) + margem_seguranca for i in (0, 1)]
+    demandas = [max(0.0, necessarias[i] - larguras[i]) for i in (0, 1)]
+    demanda_total = sum(demandas)
+    if demanda_total > 0:
+        folgas = []
+        for i, coluna in enumerate(colunas[2:], 2):
+            palavras = [palavra for linha in valores for palavra in linha[i].split()]
+            minimo = max(
+                max((QgsLayoutUtils.textWidthMM(fonte, palavra) for palavra in palavras), default=0),
+                max((QgsLayoutUtils.textWidthMM(fonte_cabecalho, palavra)
+                     for palavra in coluna.heading().split()), default=0),
+            ) + margem_seguranca
+            folgas.append(max(0.0, larguras[i] - minimo))
+        livre = max(0.0, largura_disponivel - sum(larguras)
+                    - 2 * len(colunas) * tabela.cellMargin() - margem_seguranca)
+        folga_total = sum(folgas)
+        crescimento = min(demanda_total, livre + folga_total)
+        for i in (0, 1):
+            larguras[i] += crescimento * demandas[i] / demanda_total
+        reduzir = max(0.0, crescimento - livre)
+        if folga_total > 0:
+            for i, folga in enumerate(folgas, 2):
+                larguras[i] -= reduzir * folga / folga_total
+
+    for i, coluna in enumerate(colunas):
+        coluna.setWidth(larguras[i])
+        if i > 1:
+            continue
+        largura_texto = max(0.5, larguras[i] - margem_seguranca)
+        codigos = sorted({linha[i] for linha in valores})
+        quebrados = {}
+        for codigo in codigos:
+            linhas = [""]
+            for caractere in codigo:
+                candidato = linhas[-1] + caractere
+                if linhas[-1] and QgsLayoutUtils.textWidthMM(fonte, candidato) > largura_texto:
+                    # Prefere uma separação após o hífen; códigos sem separador
+                    # continuam quebrando por caracteres, sem descartar nenhum.
+                    corte = linhas[-1].rfind("-") + 1
+                    resto = linhas[-1][corte:] + caractere
+                    if corte and QgsLayoutUtils.textWidthMM(fonte, resto) <= largura_texto:
+                        linhas[-1], nova = linhas[-1][:corte], resto
+                    else:
+                        nova = caractere
+                    linhas.append(nova)
+                else:
+                    linhas[-1] = candidato
+            quebrados[codigo] = "\n".join(linhas)
+        if any(codigo != valor for codigo, valor in quebrados.items()):
+            campo = QgsExpression.quotedColumnRef(coluna.attribute())
+            casos = " ".join(
+                f"WHEN {campo} = {QgsExpression.quotedString(codigo)} THEN {QgsExpression.quotedString(valor)}"
+                for codigo, valor in quebrados.items()
+            )
+            maior_caractere = max(QgsLayoutUtils.textWidthMM(fonte, c)
+                                  for c in set("W" + "".join(codigos)))
+            tamanho_bloco = max(1, int(largura_texto / max(maior_caractere, 0.1)))
+            substituicao = QgsExpression.quotedString("\\1")
+            fallback = f"regexp_replace({campo}, '(.{{{tamanho_bloco}}})(?=.)', {substituicao} || char(10))"
+            coluna.setAttribute(f"CASE {casos} ELSE {fallback} END")
+    tabela.setColumns(colunas)
+
+
 def gerar_layout(dados, identificacao, nome="Planta_Agrimensura", formato_folha="A3", orientacao_folha="Automática"):
     """Cria uma planta ISO com composição própria para retrato ou paisagem."""
     # Folha automática: escolhe a menor folha legível para a poligonal.
@@ -2123,6 +2207,7 @@ def gerar_layout(dados, identificacao, nome="Planta_Agrimensura", formato_folha=
         formato.setColor(cor)
         aplicar(formato)
     tabela.setCellMargin(0.7 * fator_folha)
+    _configurar_identificadores_roteiro(tabela, (277 if retrato else 400) * fator_folha)
     tabela.setShowGrid(True)
     tabela.setHorizontalGrid(True)
     tabela.setVerticalGrid(False)
@@ -2511,13 +2596,8 @@ def _compor_tematico_retrato(layout, dados, identificacao, tema, titulo, fontes,
     _adicionar_rodape_identidade(layout, layout.customProperty("agrimensura/formato_folha", "A3"))
 
 
-def atualizar_layout(layout, dados):
-    """Atualiza somente os elementos ligados à poligonal no layout existente.
-
-    Moldura, carimbo, escalas e demais itens gráficos são preservados. Os
-    deslocamentos feitos manualmente nos rótulos são mantidos relativamente
-    ao vértice ou segmento correspondente.
-    """
+def validar_atualizacao_layout(layout, dados):
+    """Confere a compatibilidade sem alterar camadas, itens ou paginação."""
     for chave in ("camada_origem_id", "feicao_origem_id"):
         origem = layout.customProperty("agrimensura/" + chave, None)
         if origem is not None and str(origem) != str(dados.get(chave)):
@@ -2560,6 +2640,22 @@ def atualizar_layout(layout, dados):
     extensao = mapa.extent()
     if extensao.width() <= 0 or extensao.height() <= 0:
         raise ValueError("A extensão atual do mapa é inválida; os itens da prancha foram preservados.")
+
+    return {
+        "projeto": projeto, "vertices": camada_vertices, "limite": camada_limite,
+        "roteiro": camada_roteiro, "mapa": mapa, "rotulos": labels_vertices,
+        "denso": rotulos_densos, "indices": indices_rotulados, "extensao": extensao,
+    }
+
+
+def atualizar_layout(layout, dados):
+    """Sincroniza dados preservando moldura, escala e deslocamentos manuais."""
+    contexto = validar_atualizacao_layout(layout, dados)
+    projeto, camada_vertices = contexto["projeto"], contexto["vertices"]
+    camada_limite, camada_roteiro = contexto["limite"], contexto["roteiro"]
+    mapa, labels_vertices = contexto["mapa"], contexto["rotulos"]
+    rotulos_densos, indices_rotulados = contexto["denso"], contexto["indices"]
+    extensao = contexto["extensao"]
 
     if camada_limite is not None:
         camada_origem = projeto.mapLayer(dados.get("camada_origem_id", ""))

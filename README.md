@@ -2,17 +2,19 @@
 
 Plugin para QGIS 3, desenvolvido neste projeto como PyQGIS Agrimensura, que calcula roteiro perimétrico, área, perímetro, azimutes e ângulos internos, gera memorial em Word (.docx) e cria plantas no Gerenciador de Layouts.
 
-**Versão 1.14.0:** separa **Dados cadastrais** e **Dados do levantamento**, acrescenta um catálogo local de clientes e sugere o preenchimento por atributos da feição, com prévia e registro da origem. Também oferece sugestão de UTM pela geometria, diagnóstico geométrico e validação independente dos cálculos, com relatórios JSON e HTML. Veja o [guia de cadastro e validação](docs/CADASTRO_E_VALIDACAO_1_14.md).
+**Versão 1.14.1:** audita cálculos e consistência entre memorial, CSV e planta. Sincroniza o roteiro antes do PDF, impede o uso de carimbo cadastral desatualizado e evita códigos de vértice cortados na tabela. Veja a [auditoria dos documentos](docs/AUDITORIA_MEMORIAL_PLANTA_1_14_1.md).
 
-**Instalador 1.14.0:** [baixar o ZIP](https://github.com/ir6866131-web/qgis/raw/refs/heads/main/releases/pyqgis_agrimensura-1.14.0.zip) · [conferir SHA256](https://github.com/ir6866131-web/qgis/blob/main/releases/pyqgis_agrimensura-1.14.0.zip.sha256).
+**Recursos da 1.14:** separa **Dados cadastrais** e **Dados do levantamento**, acrescenta um catálogo local de clientes e sugere o preenchimento por atributos da feição, com prévia e registro da origem. Também oferece sugestão de UTM pela geometria, diagnóstico geométrico e validação independente dos cálculos, com relatórios JSON e HTML. Veja o [guia de cadastro e validação](docs/CADASTRO_E_VALIDACAO_1_14.md).
 
-Mantém o [retrato da versão 1.13.0](docs/RETRATO_1_13.md), com mapa em largura completa e carimbo compacto, além da abertura nativa de referências pelo Qt, das correções dos enums, da grade em cruz com E/N e das preferências de formato por imóvel. As verificações anteriores estão no [registro de segurança da 1.12.3](docs/SEGURANCA_1_12_3.md), na [correção dos enums da 1.12.2](docs/COMPATIBILIDADE_ENUMS_1_12_2.md) e no histórico dos [resultados](tests/RESULTADOS.md). A versão atual passou com 309 testes no QGIS 3.44.12 e análise Bandit dos 19 módulos sem ocorrências; os detalhes estão nos resultados de validação.
+**Instalador 1.14.1:** [baixar o ZIP](https://github.com/ir6866131-web/qgis/raw/refs/heads/main/releases/pyqgis_agrimensura-1.14.1.zip) · [conferir SHA256](https://github.com/ir6866131-web/qgis/blob/main/releases/pyqgis_agrimensura-1.14.1.zip.sha256).
+
+Mantém o [retrato da versão 1.13.0](docs/RETRATO_1_13.md), com mapa em largura completa e carimbo compacto, além da abertura nativa de referências pelo Qt, das correções dos enums, da grade em cruz com E/N e das preferências de formato por imóvel. As verificações anteriores estão no [registro de segurança da 1.12.3](docs/SEGURANCA_1_12_3.md), na [correção dos enums da 1.12.2](docs/COMPATIBILIDADE_ENUMS_1_12_2.md) e no histórico dos [resultados](tests/RESULTADOS.md). A versão 1.14.1 passou com 338 testes, incluindo comparação dos dados entre memorial, CSV e planta; o Bandit analisou os 19 módulos sem ocorrências. Os detalhes estão nos resultados de validação.
 
 Mantém os cálculos planimétricos, a caderneta, as plantas cadastrais e temáticas e o desmembramento por linhas ou áreas desejadas, com partes iguais e remanescente. A entrega conjunta das parcelas gera Word, CSV, JSON, PDF, GeoPackage e balanço de áreas. Também mantém a atualização das peças após mudanças de geometria/SRC, o isolamento das plantas por serviço, a escala escrita coerente com o mapa ao usar **Atualizar Planta**, as anotações sincronizadas em mapas girados e a entrega de parcelas com filtro ativo. O ambiente de referência é **QGIS 3.44.12 no Windows**; outras versões 3.x ainda precisam de uma matriz de testes. QGIS 4 não está incluído nesta versão.
 
 ## Instalação
 
-O pacote gerado em `dist/pyqgis_agrimensura-1.14.0.zip` pode ser instalado em **Complementos > Gerenciar e Instalar Complementos > Instalar a partir de ZIP**. Para construir o pacote a partir desta pasta, execute `python build_plugin.py`; o script verifica os arquivos e grava também um SHA256. A pasta e o identificador técnico `pyqgis_agrimensura` são preservados para permitir atualização do plugin existente.
+O pacote gerado em `dist/pyqgis_agrimensura-1.14.1.zip` pode ser instalado em **Complementos > Gerenciar e Instalar Complementos > Instalar a partir de ZIP**. Para construir o pacote a partir desta pasta, execute `python build_plugin.py`; o script verifica os arquivos e grava também um SHA256. A pasta e o identificador técnico `pyqgis_agrimensura` são preservados para permitir atualização do plugin existente.
 
 Instalação manual:
 

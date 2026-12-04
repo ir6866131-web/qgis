@@ -1,0 +1,12 @@
+test_caderneta_alterada_no_provider_revalida_memoria_sem_editar_geometria (tests.test_service_resilience.ServiceResilienceTests.test_caderneta_alterada_no_provider_revalida_memoria_sem_editar_geometria) ... ok
+test_cancelar_edicao_dos_confrontantes_descarta_preenchimento_da_janela (tests.test_service_resilience.ServiceResilienceTests.test_cancelar_edicao_dos_confrontantes_descarta_preenchimento_da_janela) ... ok
+test_cancelar_selecao_das_saidas_e_salvamento_preserva_servico_e_arquivos (tests.test_service_resilience.ServiceResilienceTests.test_cancelar_selecao_das_saidas_e_salvamento_preserva_servico_e_arquivos) ... ok
+test_falha_io_na_exportacao_preserva_outro_servico_e_permite_nova_tentativa (tests.test_service_resilience.ServiceResilienceTests.test_falha_io_na_exportacao_preserva_outro_servico_e_permite_nova_tentativa) ... ok
+test_metadado_de_parcela_alterado_no_provider_torna_registro_historico (tests.test_service_resilience.ServiceResilienceTests.test_metadado_de_parcela_alterado_no_provider_torna_registro_historico) ... ok
+test_mudar_src_destino_bloqueia_pdf_antigo_sem_modificar_planta (tests.test_service_resilience.ServiceResilienceTests.test_mudar_src_destino_bloqueia_pdf_antigo_sem_modificar_planta) ... ok
+test_salvar_duas_vezes_mantem_origem_das_plantas_e_nao_duplica_geopackage (tests.test_service_resilience.ServiceResilienceTests.test_salvar_duas_vezes_mantem_origem_das_plantas_e_nao_duplica_geopackage) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 11.493s
+
+OK

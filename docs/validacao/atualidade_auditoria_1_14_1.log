@@ -1,0 +1,13 @@
+test_atualizar_imovel_b_nao_altera_planta_do_imovel_a_com_mesmos_codigos (tests.test_dialog_freshness.DialogFreshnessTests.test_atualizar_imovel_b_nao_altera_planta_do_imovel_a_com_mesmos_codigos) ... ok
+test_csv_word_json_detectam_edicao_direta_no_provider (tests.test_dialog_freshness.DialogFreshnessTests.test_csv_word_json_detectam_edicao_direta_no_provider) ... ok
+test_csv_word_json_releem_edicao_no_buffer_da_camada (tests.test_dialog_freshness.DialogFreshnessTests.test_csv_word_json_releem_edicao_no_buffer_da_camada) ... ok
+test_exportacoes_apos_edicao_mantem_fechamento_da_caderneta_somente_como_historico (tests.test_dialog_freshness.DialogFreshnessTests.test_exportacoes_apos_edicao_mantem_fechamento_da_caderneta_somente_como_historico) ... ok
+test_falha_na_atualizacao_limpa_cache_e_impede_exportar_resultado_anterior (tests.test_dialog_freshness.DialogFreshnessTests.test_falha_na_atualizacao_limpa_cache_e_impede_exportar_resultado_anterior) ... ok
+test_pdf_apos_edicao_geometrica_valida_exporta_limite_atualizado (tests.test_dialog_freshness.DialogFreshnessTests.test_pdf_apos_edicao_geometrica_valida_exporta_limite_atualizado) ... ok
+test_pdf_depois_da_troca_de_imovel_nao_exporta_layout_anterior (tests.test_dialog_freshness.DialogFreshnessTests.test_pdf_depois_da_troca_de_imovel_nao_exporta_layout_anterior) ... ok
+test_src_de_origem_alterado_recalcula_antes_da_exportacao (tests.test_dialog_freshness.DialogFreshnessTests.test_src_de_origem_alterado_recalcula_antes_da_exportacao) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 11.274s
+
+OK

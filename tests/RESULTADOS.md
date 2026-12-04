@@ -1,4 +1,26 @@
-# Validação atual — VÉRTIA 1.14.0
+# Validação atual — VÉRTIA 1.14.1
+
+Em 04/12/2026, a bateria completa passou com **338 testes em 342,766 segundos**, sem falhas, erros ou testes ignorados. Ambiente: Windows, QGIS 3.44.12 e Python 3.12.13.
+
+```powershell
+python run_tests.py > docs/validacao/testes_1_14_1.log 2>&1
+```
+
+Foram acrescentados 29 métodos: 12 de referências matemáticas/Bowditch, 9 de consistência das peças e apresentação dos códigos, e 8 de atualidade documental pelo diálogo real. Esses métodos usam cenários internos, contados uma única vez. A família matemática abrange 109 cálculos válidos, 13 cadernetas válidas, rejeições de entradas inválidas e adulterações detectadas. A comparação documental confere 166 alinhamentos.
+
+Os cálculos coincidiram com áreas, perímetros, direções e ângulos analíticos de quadrado, retângulo, triângulo 3–4–5 e contorno em L, sob mudanças de origem, escala, rotação e caminhamento. O Bowditch com resíduo 9/12 mm foi comparado a solução racional manual. Também foi conferida a integração geográfica por GDAL/OSR, que compartilha PROJ com QGIS; não se afirma independência desse motor geodésico.
+
+Os testes comparam o conteúdo real de TXT, XML do DOCX e CSV com os rótulos, atributos/geometrias do roteiro, colunas/linhas da tabela QGIS e SVG exportado da planta. Cobrem A3/A4, retrato/paisagem, concavidade, credenciamento, caderneta e 120 vértices paginados. As casas decimais e o DMS próprios de cada saída são considerados na comparação.
+
+A auditoria reproduziu e corrigiu três problemas: cadastro antigo no carimbo após edição; roteiro com confrontantes desatualizados no PDF; e corte de códigos de vértice em células estreitas no A4 retrato. A exportação agora verifica compatibilidade antes de escolher o destino e sincroniza os dados após confirmar a saída. Alteração de cadastro visível, SRC ou IDs incompatíveis exige recriação. Cancelar a escolha do arquivo preserva as auxiliares e a planta; a regressão existente também foi conferida na execução completa.
+
+As peças fictícias em `output/auditoria_1_14_1/` têm quatro casos e seis páginas de planta, além de memoriais DOCX/TXT, CSV, JSON/HTML, SVG e PNG. Resultados de referência: retângulo 1200 m² / 140 m; L 20 m² / 24 m; Bowditch 1200,3749977503373 m² / 140,02099881088784 m. A geração foi concluída com zero divergências, e PDFs representativos foram renderizados por Poppler para inspeção visual, incluindo os códigos corrigidos. O Word foi auditado por seu conteúdo XML, não por renderização no aplicativo.
+
+O Bandit 1.9.4 analisou os 19 módulos de execução com regras padrão: **zero ocorrências e zero erros**, sem supressões. Os relatórios da fonte e do ZIP extraído são `docs/validacao/bandit_1_14_1.json` e `bandit_pacote_1_14_1.json`; o carregamento do instalador e as regressões no pacote são registrados em `pacote_1_14_1.log`.
+
+Critérios, casos e limites: [auditoria de memorial e planta](../docs/AUDITORIA_MEMORIAL_PLANTA_1_14_1.md). Esse resultado verifica o fluxo planimétrico nos casos e no ambiente descritos; não atribui precisão de campo nem certificação SIGEF.
+
+## Histórico do cadastro e validação 1.14.0
 
 Em 04/12/2026, a suíte completa passou com **309 testes em 373,773 segundos**, sem falhas, erros ou testes ignorados. Ambiente: Windows, QGIS 3.44.12 e Python 3.12.13.
 
