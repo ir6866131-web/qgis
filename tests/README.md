@@ -55,6 +55,11 @@ que toda a suíte terminou.
 | `test_outputs.py` | Estrutura Word, CSV e vetores publicados do modelo magnético |
 | `test_export_resilience.py` | Caracteres especiais, precisão de saída e falhas de gravação JSON |
 | `test_quality_report.py` | Relatório, pendências e separação entre geometria e observações |
+| `test_client_registry.py` | Catálogo de clientes, UUID, homônimos, corrupção e gravação atômica |
+| `test_cadastral_import.py` | Atributos SIGEF disponíveis, aliases, nulos, códigos e conflitos |
+| `test_crs_detection.py` | Fuso/hemisfério UTM, SRC nativo, antimeridiano e limites de uso |
+| `test_calculation_validation.py` | Oráculos numéricos, dados corrompidos, diagnóstico geométrico e JSON/HTML |
+| `test_cadastral_workflow.py` | Abas reais, clientes por serviço, preenchimento revisado, UTM e relatório |
 | `test_packaging.py` | Conteúdo, metadados e reprodutibilidade do ZIP |
 | `test_release_resilience.py` | Preservação do pacote anterior quando um build falha |
 | `test_plugin_lifecycle.py` | Entrada do plugin, ação Qt e desconexão após descarregar |
@@ -91,13 +96,22 @@ python tests/visual/render_samples.py --output output/vertia_1_13/tematico_retra
 
 Os logs de validação preservados ficam em `docs/validacao/`.
 
+Para conferir as abas e um relatório fictício da revisão 1.14.0:
+
+```powershell
+python tests/visual/render_dialog.py
+```
+
+As saídas ficam em `output/vertia_1_14/interface/`. A suíte desta revisão
+passou com 309 testes; veja `RESULTADOS.md` para o registro completo.
+
 A família da nova composição também pode ser executada separadamente:
 
 ```powershell
 python run_tests.py --pattern test_portrait_composition.py
 ```
 
-As amostras em `output/vertia_1_13/` são fictícias. A revisão passou com
+As amostras em `output/vertia_1_13/` são fictícias. A versão 1.13.0 passou com
 232 testes em 04/12/2026. Consulte `RESULTADOS.md` para os comandos, a
 conferência visual e os registros de segurança e compatibilidade.
 

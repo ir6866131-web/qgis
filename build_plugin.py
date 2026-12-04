@@ -22,6 +22,7 @@ RUNTIME_MODULES = (
     "layout_generator.py", "magnetic_model.py", "main_dialog.py",
     "memorial_builder.py", "polygon_preview.py", "quality_report.py", "service_store.py",
     "subdivision.py", "subdivision_workflow.py", "subdivision_dialog.py", "subdivision_delivery.py",
+    "client_registry.py", "cadastral_import.py", "crs_detection.py", "geometry_checks.py",
 )
 REQUIRED_RESOURCES = (
     "metadata.txt", "README.md", "LICENSE", "LICENSE-pygeomag.txt",

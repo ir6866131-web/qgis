@@ -5,29 +5,52 @@ import os
 import re
 import traceback
 from hashlib import sha256
+from pathlib import Path
 from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QFormLayout, QComboBox, QLineEdit, QPushButton,
     QTextEdit, QFileDialog, QMessageBox, QDialogButtonBox, QCheckBox,
     QTableWidget, QTableWidgetItem, QHeaderView, QLabel, QScrollArea, QWidget, QGridLayout, QTabWidget,
-    QProgressDialog, QApplication,
+    QProgressDialog, QApplication, QHBoxLayout,
 )
 from qgis.PyQt.QtCore import Qt, QVariant, QUrl
 from qgis.PyQt.QtGui import QDesktopServices
 from qgis.core import (
     QgsProject, QgsWkbTypes, QgsCoordinateReferenceSystem, QgsCoordinateTransform,
     QgsFeature, QgsGeometry, QgsMessageLog, QgsPointXY, QgsUnitTypes,
-    QgsVectorFileWriter, QgsVectorLayer, QgsField, Qgis,
+    QgsVectorFileWriter, QgsVectorLayer, QgsField, Qgis, QgsApplication,
 )
 from qgis.gui import QgsProjectionSelectionWidget
 from .memorial_builder import construir_memorial, exportar_docx, exportar_roteiro_csv
 from .polygon_preview import PolygonOrderPreviewDialog
 from .fieldbook import calcular_caderneta, ler_caderneta_csv, parse_angulo
-from .quality_report import montar_relatorio_tecnico, exportar_relatorio_json, formatar_relatorio_tecnico
+from .quality_report import (
+    montar_relatorio_tecnico, exportar_relatorio_json, formatar_relatorio_tecnico,
+    validar_calculos, exportar_relatorio_html,
+)
+from .geometry_checks import inspecionar_geometria
+from .client_registry import carregar_clientes, salvar_cliente
+from .cadastral_import import mapear_atributos_cadastrais
+from .crs_detection import detectar_utm
 from .subdivision_workflow import anexar_desmembramento_aos_dados
 from .service_store import (
     ler_estado, gravar_estado, chave_servico, capturar_perimetro,
     aplicar_perimetro, salvar_projeto_servico,
 )
+
+
+ROTULOS_CADASTRO = {
+    "imovel": "Imóvel", "proprietario": "Proprietário / cliente", "cpf": "CPF / CNPJ",
+    "telefone": "Telefone", "email": "E-mail", "endereco": "Endereço do cliente",
+    "matricula": "Matrícula / cadastro", "municipio": "Município / UF",
+    "cartorio": "Cartório (CNS)", "codigo_sncr": "Código INCRA / SNCR",
+    "responsavel": "Responsável técnico", "crea": "Registro profissional",
+    "formacao": "Formação", "art_rrt": "ART / RRT", "codigo_credenciado": "Credenciado INCRA",
+    "fontes": "Fontes cartográficas", "data_referencia": "Data de referência",
+}
+
+
+def caminho_catalogo_clientes():
+    return Path(QgsApplication.qgisSettingsDirPath()) / "vertia" / "clientes.json"
 
 
 def src_projetado_metrico(crs):
@@ -391,19 +414,38 @@ class AgrimensuraDialog(QDialog):
         self._contexto_servico = None
         self._camada_observada = None
         self._origem_calculada = None
+        self._cliente_id = None
+        self._origens_cadastro = {}
+        self._arquivo_clientes = caminho_catalogo_clientes()
         self.setWindowTitle("VÉRTIA — Memorial e Planta")
         tela = self.iface.mainWindow().screen().availableGeometry()
         largura = min(820, max(620, int(tela.width() * 0.82)))
         altura = min(700, max(500, int(tela.height() * 0.82)))
         self.resize(largura, altura)
         layout = QVBoxLayout(self)
+        contexto = QFormLayout()
+        layout.addLayout(contexto)
         formulario = QWidget(self)
         form = QFormLayout(formulario)
+        formulario_cadastro = QWidget(self)
+        cadastro = QFormLayout(formulario_cadastro)
         self.camadas = QComboBox()
         for camada in QgsProject.instance().mapLayers().values():
             if camada.type() == camada.VectorLayer and not camada.customProperty("agrimensura/layout_temporario", "") and QgsWkbTypes.geometryType(camada.wkbType()) == QgsWkbTypes.GeometryType.PolygonGeometry:
                 self.camadas.addItem(camada.name(), camada.id())
-        form.addRow("Camada de polígono:", self.camadas)
+        contexto.addRow("Imóvel na camada:", self.camadas)
+        self.lista_clientes = QComboBox()
+        cadastro.addRow("Clientes salvos:", self.lista_clientes)
+        acoes_clientes = QHBoxLayout()
+        self.carregar_cliente_btn = QPushButton("Carregar cliente")
+        self.salvar_cliente_btn = QPushButton("Salvar novo cliente")
+        self.novo_cliente_btn = QPushButton("Novo cliente")
+        for botao in (self.carregar_cliente_btn, self.salvar_cliente_btn, self.novo_cliente_btn):
+            acoes_clientes.addWidget(botao)
+        cadastro.addRow(acoes_clientes)
+        self.status_clientes = QLabel()
+        self.status_clientes.setWordWrap(True)
+        cadastro.addRow(self.status_clientes)
         self.camadas_pontos = QComboBox()
         for camada in QgsProject.instance().mapLayers().values():
             if camada.type() == camada.VectorLayer and not camada.customProperty("agrimensura/layout_temporario", "") and QgsWkbTypes.geometryType(camada.wkbType()) == QgsWkbTypes.GeometryType.PointGeometry:
@@ -429,6 +471,9 @@ class AgrimensuraDialog(QDialog):
             "aplica a compensação angular e linear pelo método de Bowditch."
         )
         form.addRow("Caderneta de campo:", self.caderneta_btn)
+        self.conferir_geometria_btn = QPushButton("Conferir geometria do imóvel")
+        self.conferir_geometria_btn.clicked.connect(self.conferir_geometria)
+        form.addRow(self.conferir_geometria_btn)
         self.src_calculo = QgsProjectionSelectionWidget(self)
         crs_projeto = QgsProject.instance().crs()
         crs_padrao = (
@@ -441,14 +486,23 @@ class AgrimensuraDialog(QDialog):
             "Selecione o SRC projetado adequado ao imóvel. O cálculo exige unidade em metros."
         )
         form.addRow("SRC projetado de cálculo:", self.src_calculo)
+        self.usar_utm_btn = QPushButton("Usar UTM detectado")
+        self.usar_utm_btn.setToolTip("Determina o fuso pela geometria do imóvel e aplica a sugestão somente ao SRC de cálculo.")
+        form.addRow("Fuso pela localização:", self.usar_utm_btn)
+        self.status_utm = QLabel()
+        self.status_utm.setWordWrap(True)
+        form.addRow(self.status_utm)
         self.imovel, self.proprietario, self.responsavel = QLineEdit(), QLineEdit(), QLineEdit()
-        form.addRow("Imóvel:", self.imovel); form.addRow("Proprietário:", self.proprietario); form.addRow("Responsável técnico:", self.responsavel)
+        cadastro.addRow("Imóvel:", self.imovel)
+        cadastro.addRow("Proprietário / cliente:", self.proprietario)
+        form.addRow("Responsável técnico:", self.responsavel)
         self.matricula, self.municipio, self.art_rrt = QLineEdit(), QLineEdit(), QLineEdit()
         self.cpf = QLineEdit()
         self.cartorio = QLineEdit()
         self.codigo_sncr = QLineEdit()
         self.crea = QLineEdit()
         self.formacao = QLineEdit()
+        self.telefone, self.email_cliente, self.endereco_cliente = QLineEdit(), QLineEdit(), QLineEdit()
         self.matricula.setPlaceholderText("Opcional: matrícula, CCIR ou código interno")
         self.municipio.setPlaceholderText("Opcional: município / UF")
         self.art_rrt.setPlaceholderText("Opcional: número da ART ou RRT")
@@ -456,16 +510,24 @@ class AgrimensuraDialog(QDialog):
         self.fontes_dados.setPlaceholderText("Ex.: GNSS RTK, CAR/SICAR, MDE, imagem orbital")
         self.data_referencia = QLineEdit()
         self.data_referencia.setPlaceholderText("Ex.: 15/09/2026")
-        form.addRow("Matrícula / cadastro:", self.matricula)
-        form.addRow("Município / UF:", self.municipio)
+        cadastro.addRow("CPF / CNPJ:", self.cpf)
+        cadastro.addRow("Telefone:", self.telefone)
+        cadastro.addRow("E-mail:", self.email_cliente)
+        cadastro.addRow("Endereço do cliente:", self.endereco_cliente)
+        cadastro.addRow("Matrícula / cadastro:", self.matricula)
+        cadastro.addRow("Município / UF:", self.municipio)
         form.addRow("ART / RRT:", self.art_rrt)
-        form.addRow("CPF do proprietário:", self.cpf)
-        form.addRow("Cartório (CNS):", self.cartorio)
-        form.addRow("Código INCRA / SNCR:", self.codigo_sncr)
+        cadastro.addRow("Cartório (CNS):", self.cartorio)
+        cadastro.addRow("Código INCRA / SNCR:", self.codigo_sncr)
         form.addRow("CREA:", self.crea)
         form.addRow("Formação:", self.formacao)
         form.addRow("Fontes cartográficas:", self.fontes_dados)
         form.addRow("Data de referência:", self.data_referencia)
+        self.preencher_atributos_btn = QPushButton("Conferir e preencher pelos atributos da camada")
+        cadastro.addRow(self.preencher_atributos_btn)
+        self.status_atributos = QLabel("Selecione uma feição. Atributos reconhecidos preenchem campos vazios de novos serviços.")
+        self.status_atributos.setWordWrap(True)
+        cadastro.addRow(self.status_atributos)
         self.formato_folha = QComboBox()
         self.formato_folha.addItem("Automática — folha ideal para o imóvel", "Automática")
         for formato in ("A4", "A3", "A2", "A1", "A0"):
@@ -502,9 +564,15 @@ class AgrimensuraDialog(QDialog):
         area_formulario.setWidgetResizable(True)
         area_formulario.setFrameShape(QScrollArea.Shape.NoFrame)
         area_formulario.setWidget(formulario)
+        area_cadastro = QScrollArea(self)
+        area_cadastro.setWidgetResizable(True)
+        area_cadastro.setFrameShape(QScrollArea.Shape.NoFrame)
+        area_cadastro.setWidget(formulario_cadastro)
         self.abas = QTabWidget(self)
+        self.abas.addTab(area_cadastro, "Dados cadastrais")
         self.abas.addTab(area_formulario, "Dados do levantamento")
         resultados = QWidget(self)
+        self.aba_resultados = resultados
         layout_resultados = QVBoxLayout(resultados)
         self.abas.addTab(resultados, "Resultados e documentos")
         self.aba_desmembramento = QWidget(self)
@@ -529,7 +597,8 @@ class AgrimensuraDialog(QDialog):
         layout.addWidget(self.abas, 1)
         calcular_dados = QPushButton("Calcular e conferir resultados")
         calcular_dados.clicked.connect(self.calcular)
-        form.addRow(calcular_dados)
+        calcular_dados.setDefault(True)
+        self.calcular_principal_btn = calcular_dados
         self.tematico_btn = QPushButton("Criar mapa temático")
         self.tematico_btn.setToolTip(
             "Cria uma prancha a partir de um tema salvo no QGIS, mantendo as camadas e a simbologia do tema."
@@ -570,6 +639,11 @@ class AgrimensuraDialog(QDialog):
         self.curvas_btn.clicked.connect(self.gerar_curvas_nivel)
         self.checklist_btn.clicked.connect(self.mostrar_checklist_tecnico)
         self.relatorio_btn.clicked.connect(self.conferir_relatorio_tecnico)
+        self.carregar_cliente_btn.clicked.connect(self.carregar_cliente)
+        self.salvar_cliente_btn.clicked.connect(self.salvar_cliente)
+        self.novo_cliente_btn.clicked.connect(self.novo_cliente)
+        self.preencher_atributos_btn.clicked.connect(self.preencher_atributos)
+        self.usar_utm_btn.clicked.connect(self.usar_utm_detectado)
         self.camadas.currentIndexChanged.connect(self._trocar_servico)
         self.src_calculo.crsChanged.connect(self._invalidar_calculo)
         self.codigo_credenciado.textChanged.connect(self._invalidar_calculo)
@@ -577,9 +651,17 @@ class AgrimensuraDialog(QDialog):
         self.sequencia_inicial.textChanged.connect(self._invalidar_calculo)
         layout_resultados.addLayout(acoes)
         self.saida = QTextEdit(); self.saida.setReadOnly(True); layout_resultados.addWidget(self.saida, 1)
+        self.resumo_validacao = QLabel()
+        self.resumo_validacao.setWordWrap(True)
+        layout_resultados.addWidget(self.resumo_validacao)
         botoes = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        botoes.button(QDialogButtonBox.StandardButton.Close).setText("Fechar")
         botoes.rejected.connect(self.reject)
-        layout.addWidget(botoes)
+        rodape = QHBoxLayout()
+        rodape.addWidget(calcular_dados)
+        rodape.addStretch()
+        rodape.addWidget(botoes)
+        layout.addLayout(rodape)
         self.salvar_servico_btn.clicked.connect(self.salvar_servico)
         self.salvar_servico_btn.setToolTip("Grava o projeto QGIS e guarda as camadas temporárias do serviço em GeoPackage ao lado dele.")
         self._campos_servico = {
@@ -588,6 +670,7 @@ class AgrimensuraDialog(QDialog):
             "cpf": self.cpf, "cartorio": self.cartorio, "codigo_sncr": self.codigo_sncr,
             "crea": self.crea, "formacao": self.formacao, "codigo_credenciado": self.codigo_credenciado,
             "fontes": self.fontes_dados, "data_referencia": self.data_referencia,
+            "telefone": self.telefone, "email": self.email_cliente, "endereco": self.endereco_cliente,
         }
         for campo in self._campos_servico.values():
             campo.textChanged.connect(self._guardar_servico)
@@ -605,8 +688,209 @@ class AgrimensuraDialog(QDialog):
             if camada and not camada.selectedFeatureCount() and fid is not None and camada.getFeature(int(fid)).isValid():
                 camada.selectByIds([int(fid)])
         self._restaurando_servico = False
+        self._atualizar_lista_clientes()
         self._trocar_servico()
         QgsProject.instance().aboutToBeCleared.connect(self._fechar_por_troca_de_projeto)
+
+    def _atualizar_lista_clientes(self, cliente_id=None):
+        self.lista_clientes.clear()
+        self.lista_clientes.addItem("Selecione um cliente", None)
+        try:
+            self._clientes = carregar_clientes(self._arquivo_clientes)
+            for cliente in self._clientes:
+                complemento = " — " + cliente["documento"] if cliente.get("documento") else ""
+                self.lista_clientes.addItem(cliente["nome"] + complemento, cliente["id"])
+            self.status_clientes.setText("Cadastros disponíveis neste perfil do QGIS, inclusive em outros projetos.")
+            if cliente_id:
+                self.lista_clientes.setCurrentIndex(max(0, self.lista_clientes.findData(cliente_id)))
+        except (OSError, ValueError, TypeError) as erro:
+            self._clientes = []
+            self.status_clientes.setText(f"Não foi possível ler o catálogo de clientes: {erro}")
+
+    def _dados_cliente(self):
+        return {"nome": self.proprietario.text().strip(), "documento": self.cpf.text().strip(),
+            "telefone": self.telefone.text().strip(), "email": self.email_cliente.text().strip(),
+            "endereco": self.endereco_cliente.text().strip()}
+
+    def salvar_cliente(self):
+        try:
+            cliente = salvar_cliente(self._arquivo_clientes, self._dados_cliente(), self._cliente_id)
+            self._cliente_id = cliente["id"]
+            self._atualizar_lista_clientes(cliente["id"])
+            self.salvar_cliente_btn.setText("Atualizar cliente")
+            self.status_clientes.setText("Cliente salvo. Os dados do imóvel permanecem vinculados ao serviço atual.")
+            return True
+        except (OSError, ValueError, TypeError) as erro:
+            QMessageBox.warning(self, "Salvar cliente", str(erro))
+            return False
+
+    def novo_cliente(self):
+        self._cliente_id = None
+        self.lista_clientes.setCurrentIndex(0)
+        self.salvar_cliente_btn.setText("Salvar novo cliente")
+        self._aplicar_campos({campo: "" for campo in ("proprietario", "cpf", "telefone", "email", "endereco")})
+        self.status_clientes.setText("Preencha os dados da pessoa e use Salvar novo cliente.")
+
+    def carregar_cliente(self):
+        cliente_id = self.lista_clientes.currentData()
+        if not cliente_id:
+            QMessageBox.information(self, "Carregar cliente", "Selecione um cliente salvo.")
+            return False
+        try:
+            clientes = carregar_clientes(self._arquivo_clientes)
+            cliente = next((item for item in clientes if item["id"] == cliente_id), None)
+            if not cliente:
+                raise ValueError("O cadastro selecionado não está mais no catálogo. Atualize a lista e escolha novamente.")
+            propostos = {"proprietario": cliente["nome"], "cpf": cliente["documento"],
+                "telefone": cliente["telefone"], "email": cliente["email"], "endereco": cliente["endereco"]}
+            escolhidos = self._revisar_preenchimento(propostos, titulo="Carregar cadastro do cliente", substituir=True)
+            if escolhidos is None:
+                return False
+            self._aplicar_campos(escolhidos)
+            self._cliente_id = cliente_id if self._dados_cliente() == {k: cliente[k] for k in self._dados_cliente()} else None
+            self.salvar_cliente_btn.setText("Atualizar cliente" if self._cliente_id else "Salvar novo cliente")
+            self.status_clientes.setText("Dados selecionados do cliente aplicados ao serviço atual.")
+            return True
+        except (OSError, ValueError, TypeError) as erro:
+            QMessageBox.warning(self, "Carregar cliente", str(erro))
+            return False
+
+    def _revisar_preenchimento(self, dados, origens=None, titulo="Conferir atributos da camada", substituir=False):
+        dialogo = QDialog(self)
+        dialogo.setWindowTitle(titulo)
+        dialogo.resize(760, 400)
+        conteudo = QVBoxLayout(dialogo)
+        orientacao = QLabel("Confira os valores e marque os campos que deseja aplicar.")
+        orientacao.setWordWrap(True)
+        conteudo.addWidget(orientacao)
+        linhas = [(nome, str(valor)) for nome, valor in dados.items()
+                  if nome in self._campos_servico and not self._campos_servico[nome].isReadOnly()]
+        tabela = QTableWidget(len(linhas), 5, dialogo)
+        tabela.setHorizontalHeaderLabels(["Usar", "Campo", "Valor atual", "Valor proposto", "Origem"])
+        for i, (nome, valor) in enumerate(linhas):
+            atual = self._campos_servico[nome].text().strip()
+            escolha = QTableWidgetItem()
+            escolha.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+            escolha.setCheckState(Qt.CheckState.Checked if substituir or not atual else Qt.CheckState.Unchecked)
+            tabela.setItem(i, 0, escolha)
+            textos = (ROTULOS_CADASTRO.get(nome, nome), atual, valor, ", ".join((origens or {}).get(nome, [])))
+            for coluna, texto in enumerate(textos, 1):
+                item = QTableWidgetItem(texto)
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                tabela.setItem(i, coluna, item)
+        tabela.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        tabela.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        conteudo.addWidget(tabela)
+        botoes = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        botoes.button(QDialogButtonBox.StandardButton.Ok).setText("Aplicar selecionados")
+        botoes.accepted.connect(dialogo.accept)
+        botoes.rejected.connect(dialogo.reject)
+        conteudo.addWidget(botoes)
+        if dialogo.exec() != QDialog.DialogCode.Accepted:
+            return None
+        return {nome: valor for i, (nome, valor) in enumerate(linhas)
+                if tabela.item(i, 0).checkState() == Qt.CheckState.Checked}
+
+    def _aplicar_campos(self, valores, origens=None):
+        restaurando = self._restaurando_servico
+        codigo_anterior = self.codigo_credenciado.text()
+        self._restaurando_servico = True
+        try:
+            for nome, valor in valores.items():
+                campo = self._campos_servico.get(nome)
+                if campo is None or campo.isReadOnly():
+                    continue
+                campo.setText(str(valor))
+                if origens and nome in origens:
+                    self._origens_cadastro[nome] = {"atributos": list(origens[nome]), "valor": str(valor).strip()}
+                else:
+                    self._origens_cadastro.pop(nome, None)
+        finally:
+            self._restaurando_servico = restaurando
+        if not restaurando:
+            if self.codigo_credenciado.text() != codigo_anterior:
+                self._invalidar_calculo()
+            else:
+                self._guardar_servico()
+
+    def _atributos_reconhecidos(self, feicao):
+        atributos = {}
+        for campo in feicao.fields():
+            valor = feicao[campo.name()]
+            if isinstance(valor, QVariant) and (valor.isNull() or not valor.isValid()):
+                valor = None
+            atributos[campo.name()] = valor
+        return mapear_atributos_cadastrais(atributos)
+
+    def _preencher_atributos_vazios(self, feicao):
+        resultado = self._atributos_reconhecidos(feicao)
+        valores = {nome: valor for nome, valor in resultado["dados"].items()
+                   if nome in self._campos_servico and not self._campos_servico[nome].isReadOnly()
+                   and not self._campos_servico[nome].text().strip()}
+        self._aplicar_campos(valores, resultado["origens"])
+        self._informar_atributos(resultado, len(valores))
+
+    def _informar_atributos(self, resultado, quantidade):
+        texto = f"{quantidade} campo(s) preenchido(s) a partir dos atributos da feição."
+        if resultado["ambiguidades"]:
+            texto += " Valores conflitantes não preenchidos: " + ", ".join(
+                ROTULOS_CADASTRO.get(nome, nome) for nome in resultado["ambiguidades"]) + ". Confira os atributos da camada."
+        elif not resultado["dados"]:
+            texto = "Nenhum atributo cadastral reconhecido nesta feição. Preencha os campos disponíveis manualmente."
+        self.status_atributos.setText(texto)
+
+    def preencher_atributos(self):
+        try:
+            camada = QgsProject.instance().mapLayer(self.camadas.currentData())
+            feicao = escolher_feicao_poligonal(camada)
+            resultado = self._atributos_reconhecidos(feicao)
+            self._informar_atributos(resultado, 0)
+            if not resultado["dados"]:
+                return False
+            valores = self._revisar_preenchimento(resultado["dados"], resultado["origens"])
+            if valores is None:
+                return False
+            self._aplicar_campos(valores, resultado["origens"])
+            self._informar_atributos(resultado, len(valores))
+            return True
+        except (ValueError, RuntimeError, TypeError) as erro:
+            QMessageBox.warning(self, "Atributos da camada", str(erro))
+            return False
+
+    def _sugestao_utm(self):
+        camada = QgsProject.instance().mapLayer(self.camadas.currentData())
+        feicao = escolher_feicao_poligonal(camada)
+        return detectar_utm(feicao.geometry(), camada.crs(), QgsProject.instance())
+
+    def _atualizar_sugestao_utm(self):
+        try:
+            sugestao = self._sugestao_utm()
+            texto = "Sugestão: " + sugestao["crs"].description() + ". Use o botão para aplicar ao cálculo."
+            if sugestao.get("avisos"):
+                texto += " " + " ".join(sugestao["avisos"])
+            self.status_utm.setText(texto)
+            self.usar_utm_btn.setEnabled(True)
+        except (ValueError, RuntimeError, TypeError) as erro:
+            self.status_utm.setText(str(erro))
+            self.usar_utm_btn.setEnabled(False)
+        except Exception as erro:
+            self.status_utm.setText("Sugestão UTM indisponível. Selecione o SRC de cálculo no seletor do QGIS.")
+            self.usar_utm_btn.setEnabled(False)
+            QgsMessageLog.logMessage(str(erro), "VÉRTIA", Qgis.MessageLevel.Warning)
+
+    def usar_utm_detectado(self):
+        try:
+            sugestao = self._sugestao_utm()
+            self.src_calculo.setCrs(sugestao["crs"])
+            self._atualizar_sugestao_utm()
+            if sugestao.get("avisos"):
+                self.iface.messageBar().pushWarning("Conferir fuso UTM", " ".join(sugestao["avisos"]))
+            else:
+                self.iface.messageBar().pushSuccess("Fuso UTM", sugestao["crs"].description())
+            return True
+        except (ValueError, RuntimeError, TypeError) as erro:
+            QMessageBox.warning(self, "Detectar fuso UTM", str(erro))
+            return False
 
     def _guardar_servico(self, *args):
         if self._restaurando_servico or self._contexto_servico is None:
@@ -616,7 +900,11 @@ class AgrimensuraDialog(QDialog):
         chave = chave_servico(camada_id, fid)
         estado = ler_estado(projeto)
         servico = dict(estado["servicos"].get(chave, {}))
+        self._origens_cadastro = {nome: origem for nome, origem in self._origens_cadastro.items()
+            if nome in self._campos_servico and isinstance(origem, dict)
+            and self._campos_servico[nome].text().strip() == origem.get("valor")}
         servico.update({"camada_id": camada_id, "feicao_id": fid, "identificacao": self._identificacao(),
+            "origens_cadastro": self._origens_cadastro,
             "opcoes": {"crs_wkt": self.src_calculo.crs().toWkt(), "tipo_vertice": self.tipo_vertice.currentData(),
                 "sequencia_inicial": self.sequencia_inicial.text(), "formato_folha": self.formato_folha.currentData(),
                 "orientacao_folha": self.orientacao_folha.currentData(),
@@ -629,6 +917,21 @@ class AgrimensuraDialog(QDialog):
         estado["servicos"][chave] = servico
         estado["ativo"] = chave
         gravar_estado(projeto, estado)
+
+    def conferir_geometria(self):
+        try:
+            camada = QgsProject.instance().mapLayer(self.camadas.currentData())
+            feicao = escolher_feicao_poligonal(camada)
+            achados = inspecionar_geometria(feicao, camada.crs(), self.src_calculo.crs())
+            if achados:
+                texto = "\n".join(("ERRO: " if item["bloqueante"] else "ATENÇÃO: ") + item["descricao"] for item in achados)
+                QMessageBox.warning(self, "Conferência geométrica", texto)
+            else:
+                QMessageBox.information(self, "Conferência geométrica", "Nenhuma inconsistência geométrica detectada para o cálculo planimétrico.")
+            return achados
+        except (ValueError, RuntimeError, TypeError) as erro:
+            QMessageBox.warning(self, "Conferência geométrica", str(erro))
+            return None
 
     def _desconectar_camada_observada(self):
         if self._camada_observada is None:
@@ -689,6 +992,7 @@ class AgrimensuraDialog(QDialog):
             if servico:
                 estado["servicos"][chave] = servico
                 gravar_estado(projeto, estado)
+        cadastro_restaurado = bool(servico)
         if not servico and fid is not None:
             chave_rascunho = chave_servico(self._contexto_servico[0], None)
             servico = estado["servicos"].pop(chave_rascunho, {})
@@ -706,8 +1010,23 @@ class AgrimensuraDialog(QDialog):
                 gravar_estado(projeto, estado)
         self._restaurando_servico = True
         try:
+            self._cliente_id = None
+            self.salvar_cliente_btn.setText("Salvar novo cliente")
+            self.lista_clientes.setCurrentIndex(0)
+            origens = servico.get("origens_cadastro", {})
+            self._origens_cadastro = dict(origens) if isinstance(origens, dict) else {}
+            compartilhados = bool(camada and "vertia_desmembramento" in camada.fields().names() and fid is not None)
+            self.codigo_credenciado.setReadOnly(compartilhados)
+            self.sequencia_inicial.setReadOnly(compartilhados)
+            self.tipo_vertice.setEnabled(not compartilhados)
             for nome, campo in self._campos_servico.items():
                 campo.setText(str(servico.get("identificacao", {}).get(nome, "")))
+            if not cadastro_restaurado and fid is not None and camada:
+                self._preencher_atributos_vazios(camada.getFeature(fid))
+            elif cadastro_restaurado:
+                self.status_atributos.setText("Cadastro restaurado do serviço. Use Conferir e preencher para revisar os atributos atuais da camada.")
+            else:
+                self.status_atributos.setText("Selecione uma única feição para consultar seus atributos cadastrais.")
             opcoes = servico.get("opcoes", {})
             crs = QgsCoordinateReferenceSystem(opcoes.get("crs_wkt", ""))
             if crs.isValid():
@@ -724,14 +1043,12 @@ class AgrimensuraDialog(QDialog):
             if indice_pontos >= 0:
                 self.camadas_pontos.setCurrentIndex(indice_pontos)
             self.campo_ordem.setCurrentIndex(max(0, self.campo_ordem.findData(opcoes.get("campo_ordem"))))
-            compartilhados = bool(camada and "vertia_desmembramento" in camada.fields().names() and fid is not None)
-            self.codigo_credenciado.setReadOnly(compartilhados)
-            self.sequencia_inicial.setReadOnly(compartilhados)
-            self.tipo_vertice.setEnabled(not compartilhados)
             self.dados = None
             self.saida.clear()
+            self.resumo_validacao.clear()
         finally:
             self._restaurando_servico = False
+        self._atualizar_sugestao_utm()
         self._guardar_servico()
 
     def done(self, resultado):
@@ -786,6 +1103,8 @@ class AgrimensuraDialog(QDialog):
         self.dados = None
         self._origem_calculada = None
         self.saida.clear()
+        self.resumo_validacao.clear()
+        self._atualizar_sugestao_utm()
 
     def _assinatura_origem(self, camada, feicao):
         """Confere também alterações diretas do provider, sem sinais da camada."""
@@ -836,6 +1155,7 @@ class AgrimensuraDialog(QDialog):
         conteudo.addWidget(texto)
         botoes = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         salvar = botoes.addButton("Exportar JSON completo", QDialogButtonBox.ButtonRole.ActionRole)
+        salvar_html = botoes.addButton("Exportar relatório HTML", QDialogButtonBox.ButtonRole.ActionRole)
         botoes.rejected.connect(dialogo.reject)
         conteudo.addWidget(botoes)
 
@@ -852,6 +1172,20 @@ class AgrimensuraDialog(QDialog):
                 QMessageBox.critical(dialogo, "Erro ao exportar relatório", str(erro))
 
         salvar.clicked.connect(salvar_relatorio)
+
+        def salvar_relatorio_html():
+            caminho, _ = QFileDialog.getSaveFileName(dialogo, "Salvar relatório de validação", "validacao_calculos.html", "Relatório HTML (*.html)")
+            if not caminho:
+                return
+            if not caminho.lower().endswith((".html", ".htm")):
+                caminho += ".html"
+            try:
+                exportar_relatorio_html(relatorio, caminho)
+                self.iface.messageBar().pushSuccess("VÉRTIA", f"Relatório salvo em {caminho}")
+            except (OSError, ValueError, TypeError) as erro:
+                QMessageBox.critical(dialogo, "Erro ao exportar relatório", str(erro))
+
+        salvar_html.clicked.connect(salvar_relatorio_html)
         dialogo.exec()
 
     def gerar_curvas_nivel(self):
@@ -1007,6 +1341,9 @@ class AgrimensuraDialog(QDialog):
             "codigo_credenciado": self.codigo_credenciado.text().upper().strip(),
             "fontes": self.fontes_dados.text().strip(),
             "data_referencia": self.data_referencia.text().strip(),
+            "telefone": self.telefone.text().strip(),
+            "email": self.email_cliente.text().strip(),
+            "endereco": self.endereco_cliente.text().strip(),
         }
 
     def atualizar_campos_ordem(self):
@@ -1350,6 +1687,10 @@ class AgrimensuraDialog(QDialog):
             # não está exposto em todas as versões das bindings Python.
             if not src_projetado_metrico(destino):
                 raise ValueError("Informe um SRC projetado válido (por exemplo, EPSG:31983), com unidade em metros.")
+            diagnostico = inspecionar_geometria(feicao, camada.crs(), destino)
+            bloqueantes = [item["descricao"] for item in diagnostico if item["bloqueante"]]
+            if bloqueantes:
+                raise ValueError("\n".join(bloqueantes))
             codigo = self.codigo_credenciado.text().upper().strip()
             if codigo and not re.fullmatch(r"[A-Z0-9]{4}", codigo):
                 raise ValueError("Informe o código INCRA de quatro caracteres do profissional credenciado.")
@@ -1367,6 +1708,10 @@ class AgrimensuraDialog(QDialog):
             # diretamente na camada do mapa.
             self.dados["camada_origem_id"] = camada.id()
             self.dados["feicao_origem_id"] = feicao.id()
+            self.dados["diagnostico_geometrico"] = diagnostico
+            for item in diagnostico:
+                if item["descricao"] not in self.dados["avisos_tecnicos"]:
+                    self.dados["avisos_tecnicos"].append(item["descricao"])
             anexar_caderneta_aos_dados(self.dados, camada, feicao)
             anexar_desmembramento_aos_dados(self.dados, camada, feicao)
             estado = ler_estado(QgsProject.instance())
@@ -1378,7 +1723,16 @@ class AgrimensuraDialog(QDialog):
             self._guardar_servico()
             memorial = construir_memorial(self.dados, self._identificacao())
             self.saida.setPlainText(memorial)
-            self.abas.setCurrentIndex(1)
+            validacao = validar_calculos(self.dados)
+            resumo = validacao["resumo"]
+            self.resumo_validacao.setText(
+                f"Validação dos cálculos: {resumo['pass']} conferências consistentes; "
+                f"{resumo['fail']} divergências; {resumo['nao_avaliavel']} controles sem dados. "
+                "Consulte o relatório técnico para os critérios e os resultados."
+            )
+            if resumo["fail"]:
+                self.dados["avisos_tecnicos"].append("Há divergências na conferência numérica. Consulte o relatório de validação antes de emitir peças.")
+            self.abas.setCurrentWidget(self.aba_resultados)
             if self.dados["avisos_tecnicos"]:
                 self.iface.messageBar().pushWarning("Conferência cartográfica", " ".join(self.dados["avisos_tecnicos"]))
             return True
@@ -1386,6 +1740,7 @@ class AgrimensuraDialog(QDialog):
             self.dados = None
             self._origem_calculada = None
             self.saida.clear()
+            self.resumo_validacao.setText(str(erro))
             QMessageBox.critical(self, "Não foi possível processar", str(erro))
             return False
 

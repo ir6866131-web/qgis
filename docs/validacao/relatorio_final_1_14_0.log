@@ -1,0 +1,11 @@
+test_fechamento_fora_de_criterio_e_diferente_de_criterio_ausente (tests.test_quality_report.QualityReportTests.test_fechamento_fora_de_criterio_e_diferente_de_criterio_ausente) ... ok
+test_geometria_fechada_nao_inventa_qualidade_de_campo (tests.test_quality_report.QualityReportTests.test_geometria_fechada_nao_inventa_qualidade_de_campo) ... ok
+test_historico_e_limites_incompletos_sao_explicitos (tests.test_quality_report.QualityReportTests.test_historico_e_limites_incompletos_sao_explicitos) ... ok
+test_json_estrito_preserva_arquivo_existente_se_ha_nan (tests.test_quality_report.QualityReportTests.test_json_estrito_preserva_arquivo_existente_se_ha_nan) ... ok
+test_recusa_relatorio_sem_calculo (tests.test_quality_report.QualityReportTests.test_recusa_relatorio_sem_calculo) ... ok
+test_snapshot_nao_muda_quando_usuario_edita_dados (tests.test_quality_report.QualityReportTests.test_snapshot_nao_muda_quando_usuario_edita_dados) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.062s
+
+OK

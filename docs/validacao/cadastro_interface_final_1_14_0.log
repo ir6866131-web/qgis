@@ -1,0 +1,16 @@
+test_atributos_em_conflito_nao_sobrescrevem_e_informam_o_campo (tests.test_cadastral_workflow.CadastralWorkflowTests.test_atributos_em_conflito_nao_sobrescrevem_e_informam_o_campo) ... ok
+test_atributos_sigef_disponiveis_preenchem_novo_servico_sem_inventar_dados (tests.test_cadastral_workflow.CadastralWorkflowTests.test_atributos_sigef_disponiveis_preenchem_novo_servico_sem_inventar_dados) ... ok
+test_cadastro_e_levantamento_estao_em_abas_distintas_e_resultado_continua_acessivel (tests.test_cadastral_workflow.CadastralWorkflowTests.test_cadastro_e_levantamento_estao_em_abas_distintas_e_resultado_continua_acessivel) ... ok
+test_cadastro_manual_e_origem_persistem_sem_reimportar_ao_reabrir (tests.test_cadastral_workflow.CadastralWorkflowTests.test_cadastro_manual_e_origem_persistem_sem_reimportar_ao_reabrir) ... ok
+test_catalogo_corrompido_e_preservado_ao_tentar_salvar (tests.test_cadastral_workflow.CadastralWorkflowTests.test_catalogo_corrompido_e_preservado_ao_tentar_salvar) ... ok
+test_cliente_salvo_reutiliza_pessoa_sem_misturar_imoveis (tests.test_cadastral_workflow.CadastralWorkflowTests.test_cliente_salvo_reutiliza_pessoa_sem_misturar_imoveis) ... ok
+test_geometria_invalida_emite_aviso_e_nao_e_reparada_automaticamente (tests.test_cadastral_workflow.CadastralWorkflowTests.test_geometria_invalida_emite_aviso_e_nao_e_reparada_automaticamente) ... ok
+test_previa_de_atributos_marca_apenas_vazios_e_cancelar_preserva_formulario (tests.test_cadastral_workflow.CadastralWorkflowTests.test_previa_de_atributos_marca_apenas_vazios_e_cancelar_preserva_formulario) ... ok
+test_rascunho_antes_da_selecao_preenche_somente_vazios_ao_escolher_feicao (tests.test_cadastral_workflow.CadastralWorkflowTests.test_rascunho_antes_da_selecao_preenche_somente_vazios_ao_escolher_feicao) ... ok
+test_relatorio_html_e_exportado_pelo_dialogo_com_texto_escapado (tests.test_cadastral_workflow.CadastralWorkflowTests.test_relatorio_html_e_exportado_pelo_dialogo_com_texto_escapado) ... ok
+test_utm_e_sugerido_sem_mudar_escolha_manual_e_aplicado_somente_no_calculo (tests.test_cadastral_workflow.CadastralWorkflowTests.test_utm_e_sugerido_sem_mudar_escolha_manual_e_aplicado_somente_no_calculo) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 5.635s
+
+OK

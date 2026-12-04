@@ -1,0 +1,4 @@
+<WORKSPACE>\tmp\feature_1_14\smoke_package.py:62: DeprecationWarning: QgsField constructor is deprecated
+  layer.dataProvider().addAttributes([QgsField("nome_area", QVariant.String), QgsField("registro_m", QVariant.String)])
+VÉRTIA 1.14.0: 44 arquivos idênticos à fonte. SHA256 4bb36503435dc6b1ec1edd1f2fc148f2f77f6f3f509c76e5329ca8a7483bae0e.
+Pacote isolado: classFactory/initGui/unload, quatro abas, atributos, cliente local, UTM, cálculo, JSON/HTML e planta A4/PDF OK.

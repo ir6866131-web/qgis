@@ -52,7 +52,7 @@ def construir_memorial(dados, identificacao):
         "MEMORIAL DESCRITIVO",
         "",
         f"Imóvel: {imovel}",
-        f"Proprietário: {proprietario}    CPF: {identificacao.get('cpf') or nao_informado}",
+        f"Proprietário: {proprietario}    CPF / CNPJ: {identificacao.get('cpf') or nao_informado}",
         f"Matrícula do imóvel: {matricula}    Cartório (CNS): {identificacao.get('cartorio') or nao_informado}",
         f"Município / UF: {municipio}    Código INCRA/SNCR: {identificacao.get('codigo_sncr') or nao_informado}",
         f"Responsável técnico: {responsavel}    CREA: {identificacao.get('crea') or nao_informado}",

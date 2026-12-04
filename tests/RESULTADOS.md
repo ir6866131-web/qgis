@@ -1,4 +1,26 @@
-# Validação atual — VÉRTIA 1.13.0
+# Validação atual — VÉRTIA 1.14.0
+
+Em 04/12/2026, a suíte completa passou com **309 testes em 373,773 segundos**, sem falhas, erros ou testes ignorados. Ambiente: Windows, QGIS 3.44.12 e Python 3.12.13.
+
+```powershell
+python run_tests.py > docs/validacao/testes_1_14_0.log 2>&1
+```
+
+São 77 métodos novos: catálogo de clientes (15), atributos cadastrais (12), detecção UTM (13), cálculo/diagnóstico/relatórios (26) e integração Qt (11). Variações de cenário não foram somadas como métodos adicionais. As 232 verificações anteriores permanecem na suíte.
+
+O catálogo é exercitado com homônimos, UUID, atualização, arquivo corrompido, versões desconhecidas e falhas de gravação. O preenchimento cobre aliases do SIGEF disponíveis, origem, valores nulos, conflitos, campos manuais preservados, troca e reabertura de imóveis. A UTM é testada com SRCs nativos/customizados, hemisférios, 60 fusos, antimeridiano, exceções de Noruega/Svalbard e limites de latitude, mantendo as entradas intactas.
+
+A conferência matemática usa oráculos de retângulos, concavidades, sentidos e dados propositalmente adulterados, incluindo DMS, rumos, vínculo WKT/WKB, valores não finitos e capacidade numérica. Os diagnósticos geométricos verificam topologia e tipos não suportados sobre cópias. O relatório continua distinguindo controle matemático, precisão de campo e critérios de caderneta; os critérios e tolerâncias computacionais ficam explícitos.
+
+Após o ajuste dos rótulos legíveis de status, as três famílias afetadas foram repetidas no código final: **43 testes aprovados** (26 cálculos/diagnóstico/relatórios, 6 relatórios anteriores e 11 de interface). Os logs são `validacao_calculos_final_1_14_0.log`, `relatorio_final_1_14_0.log` e `cadastro_interface_final_1_14_0.log`, em `docs/validacao/`. Esses métodos já pertencem ao total de 309.
+
+O Bandit 1.9.4 analisou os **19 módulos de execução**, com regras padrão: **zero ocorrências e zero erros**, sem supressões. A tradução de status evita a ambiguidade que fazia o scanner interpretar a chave de resultado como senha. O relatório da fonte está em `docs/validacao/bandit_1_14_0.json`; a varredura do ZIP extraído e seu carregamento isolado ficam em `bandit_pacote_1_14_0.json` e `pacote_1_14_0.log`.
+
+As três abas foram renderizadas com Qt real e dados fictícios, incluindo cliente em catálogo temporário, sugestão UTM, resumo de cálculos e relatórios JSON/HTML. O comando reproduzível é `python tests/visual/render_dialog.py`, com saídas em `output/vertia_1_14/interface/` e log em `docs/validacao/interface_visual_1_14_0.log`. Os testes e essa renderização usam catálogo isolado.
+
+Veja o [guia de cadastro e validação](../docs/CADASTRO_E_VALIDACAO_1_14.md). A matriz de outras versões e sistemas continua pendente de execução própria.
+
+## Histórico da composição em retrato 1.13.0
 
 Em 04/12/2026, a suíte completa passou com **232 testes em 249,093 segundos**, sem falhas, erros ou testes ignorados. Ambiente: Windows, QGIS 3.44.12 e Python 3.12.13.
 

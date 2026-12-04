@@ -1,0 +1,13 @@
+test_caderneta_persiste_apos_salvar_e_reabrir_geopackage (tests.test_workflows.WorkflowTests.test_caderneta_persiste_apos_salvar_e_reabrir_geopackage) ... ok
+test_codigos_originais_e_residuos_preservados (tests.test_workflows.WorkflowTests.test_codigos_originais_e_residuos_preservados) ... ok
+test_dialogo_real_tem_grid_e_falha_limpa_dados_anteriores (tests.test_workflows.WorkflowTests.test_dialogo_real_tem_grid_e_falha_limpa_dados_anteriores) ... ok
+test_edicao_geometrica_torna_residuos_somente_historicos (tests.test_workflows.WorkflowTests.test_edicao_geometrica_torna_residuos_somente_historicos) ... ok
+test_metadados_corrompidos_nao_impedem_calculo_da_geometria (tests.test_workflows.WorkflowTests.test_metadados_corrompidos_nao_impedem_calculo_da_geometria) ... ok
+test_mover_extremo_norte_preserva_identidade_e_confrontantes (tests.test_workflows.WorkflowTests.test_mover_extremo_norte_preserva_identidade_e_confrontantes) ... ok
+test_mudanca_src_sem_mover_coordenadas_invalida_vinculo (tests.test_workflows.WorkflowTests.test_mudanca_src_sem_mover_coordenadas_invalida_vinculo) ... ok
+test_selecao_ambigua_recusada_e_selecao_unica_respeitada (tests.test_workflows.WorkflowTests.test_selecao_ambigua_recusada_e_selecao_unica_respeitada) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 3.473s
+
+OK
